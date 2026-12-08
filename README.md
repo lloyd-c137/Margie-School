@@ -29,15 +29,17 @@ Margie School 不只是要让学习更高效。我们要挑战一种更深的假
 - [历史首课草案：我们一直在等你（已被替代）](docs/curriculum/FOUNDATION_001.md)
 - [历史 Vibe Coding 教学交互研究（Mobile First，V0.1 设备约束已变更）](docs/curriculum/VIBE_CODING_TEACHING.md)
 - [历史讨论状态与卡点（2026-11-28）](docs/CURRENT_BLOCKERS.md)
-- **[Break the Rules · Dino Game V0.1 当前实施规范](docs/games/BREAK_THE_RULES_DINO_V0.1.md)**
+- [Break the Rules · 独立 Dino 游戏基础规范](docs/games/BREAK_THE_RULES_DINO_V0.1.md)
+- **[Break the Rules · 六关游戏课程与 AI MVP 当前实施规范](docs/games/BREAK_THE_RULES_CAMPAIGN_V0.1.md)**
+- [Codex 实施与验收任务](docs/games/BREAK_THE_RULES_CODEX_TASK.md)
 
 ## 当前阶段
 
-**独立游戏设计阶段（2026-12-08）。** 第一节课正式改为 **Break the Rules**，采用可扩展的 Chrome Dino 式游戏作为首个 Case；V0.1 以 PC 浏览器为主，暂不考虑移动端适配。教学方向参考 Scrimba 可接管演示、Distill 交互文章与 Hack The Box 平台风格，尚不实施这些教学基础设施。
+**Break the Rules 游戏课程设计与实施准备阶段（2026-12-08）。** 第一节课采用 Chrome Dino 式跑酷；V0.1 PC-first。六关共享 99,999,999 分目标，分别通过物理参数、伤害规则、能力组合、战斗优化、自动化及计分规则探索不同解法。Margie 在首次遭遇无法正常跨越的障碍时出现，后续按关卡开放预设游戏控制函数。AI 采用原生 Function Calling，不修改或执行生成的源代码。
 
-当前唯一实施目标是完成一个独立可玩的游戏：经典/增强跑酷、固定挑战关卡、自由沙盒、原创像素素材与可读的真实源代码。暂不开发 AI 介入、在线代码编辑、课程平台、Landing Page 或账号系统。详见 [当前实施规范](docs/games/BREAK_THE_RULES_DINO_V0.1.md)。历史文档保留作研究记录；旧首课主题和 Mobile First 要求不适用于本次 V0.1。
+现有独立游戏实现见 [Draft PR #1](https://github.com/lloyd-c137/Margie-School/pull/1)，在本次文档同步时尚未合并；其最新代码为连续跑酷，后续保留为 Free Play。本次新增的是游戏课程及 AI MVP 的实施规范和 Codex 任务，尚未在本次提交中实现或验收。游戏教学效果仍待真实学习者验证。旧独立游戏规范作为基础工程参考，新 Campaign 规范优先用于教学关卡；旧首课主题及 Mobile First 要求不适用于 V0.1。
 
-游戏方案已形成，尚未在本次提交中实现或验收。约 10 名零基础学习者的实验构想仍属后续研究，实际教学效果尚未验证。
+暂不开发在线 IDE、AI 源代码编辑、完整课程平台、Landing Page、账号系统或移动端适配。
 
 名称受到 Isaac Asimov 的短篇小说 *The Fun They Had* 启发。我们希望技术帮助人学习，而不是成为另一种支配人的机械教育体系。
 
