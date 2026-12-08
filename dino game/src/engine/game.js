@@ -49,6 +49,10 @@ export function createGame({
   let score = null;
   let entities = null;
   let particles = [];
+  let floatingTexts = [];
+  let shakeTimer = 0;
+  let shakeIntensity = 0;
+  let landSquashTimer = 0;
   let failureReason = null;
   let failureObstacleId = null;
   let ruleBreakHint = null;
@@ -84,6 +88,10 @@ export function createGame({
     failureObstacleId = null;
     ruleBreakHint = null;
     particles = [];
+    floatingTexts = [];
+    shakeTimer = 0;
+    shakeIntensity = 0;
+    landSquashTimer = 0;
 
     dino = createDino(rules);
     health = createHealthState(rules);
@@ -114,6 +122,15 @@ export function createGame({
     }
   }
 
+  function spawnFloatingText(x, y, text, color = '#E6EDF5') {
+    floatingTexts.push({ x, y, text, color, life: 0.75, maxLife: 0.75 });
+  }
+
+  function triggerShake(duration, intensity) {
+    shakeTimer = Math.max(shakeTimer, duration);
+    shakeIntensity = Math.max(shakeIntensity, intensity);
+  }
+
   function stepParticles(dt) {
     for (const p of particles) {
       p.x += p.vx * dt;
@@ -122,19 +139,38 @@ export function createGame({
       p.life -= dt;
     }
     particles = particles.filter((p) => p.life > 0);
+
+    for (const ft of floatingTexts) {
+      ft.y += 28 * dt;
+      ft.life -= dt;
+    }
+    floatingTexts = floatingTexts.filter((ft) => ft.life > 0);
+
+    if (shakeTimer > 0) {
+      shakeTimer = Math.max(0, shakeTimer - dt);
+      if (shakeTimer === 0) shakeIntensity = 0;
+    }
+    if (landSquashTimer > 0) {
+      landSquashTimer = Math.max(0, landSquashTimer - dt);
+    }
   }
 
   function handleDamage(amount, sourceType, sourceId) {
     const res = applyDamage(health, amount, rules);
     if (res.shieldBroken) {
-      spawnBurst(dino.x + dino.width * 0.5, dino.y + dino.height * 0.5, '#75B9F2', 10);
+      spawnBurst(dino.x + dino.width * 0.5, dino.y + dino.height * 0.5, '#75B9F2', 12);
+      spawnFloatingText(dino.x + 12, dino.y + dino.height + 12, 'SHIELD BLOCK!', '#75B9F2');
+      triggerShake(0.14, 4);
       emit('shield_break', { sourceType, sourceId });
     } else if (res.damaged) {
       dino.hurtFlashTimer = 0.28;
-      spawnBurst(dino.x + dino.width * 0.5, dino.y + dino.height * 0.5, '#E85D68', 10);
+      spawnBurst(dino.x + dino.width * 0.5, dino.y + dino.height * 0.5, '#E85D68', 12);
+      spawnFloatingText(dino.x + 12, dino.y + dino.height + 12, `-${amount} HP`, '#E85D68');
+      triggerShake(0.22, 6);
       emit('hit', { hp: health.hp, sourceType, sourceId });
 
       if (res.died) {
+        triggerShake(0.32, 8);
         status = 'game_over';
         failureReason = sourceType;
         failureObstacleId = sourceId;
@@ -182,6 +218,7 @@ export function createGame({
     if (input.attack) {
       const fired = tryFireProjectile(combat, dino, rules);
       if (fired) {
+        spawnBurst(fired.x, fired.y, '#75B9F2', 4);
         emit('shoot', { projectileId: fired.id });
       }
     }
@@ -191,14 +228,22 @@ export function createGame({
     stepDinoPhysics(dino, input, rules, worldDt);
     const nextBox = getDinoHitbox(dino);
 
-    if (dino.justJumped) emit('jump');
-    if (dino.justLanded) emit('land');
+    if (dino.justJumped) {
+      spawnBurst(dino.x + 12, 2, '#8A9BAE', 5);
+      emit('jump');
+    }
+    if (dino.justLanded) {
+      landSquashTimer = 0.12;
+      spawnBurst(dino.x + 16, 2, '#8A9BAE', 6);
+      emit('land');
+    }
 
     // Zone progression check
     const nextZone = getZoneForX(dino.x);
     if (nextZone.id !== currentZone.id) {
       currentZone = nextZone;
       spawnBurst(dino.x + 20, dino.y + 40, '#A3E635', 10);
+      spawnFloatingText(dino.x + 16, dino.y + 56, `ZONE ${currentZone.code}`, '#A3E635');
       emit('zone_change', { zone: currentZone });
     }
 
@@ -225,7 +270,9 @@ export function createGame({
     const combatRes = stepCombat(combat, entities.enemies, dino.x, worldDt);
     for (const killed of combatRes.kills) {
       score.kills += 1;
-      spawnBurst(killed.x + killed.width * 0.5, killed.y + killed.height * 0.5, '#F5CC62', 12);
+      spawnBurst(killed.x + killed.width * 0.5, killed.y + killed.height * 0.5, '#F5CC62', 14);
+      spawnFloatingText(killed.x, killed.y + killed.height + 10, `+${rules.killReward}`, '#F5CC62');
+      triggerShake(0.1, 3);
       emit('enemy_kill', { enemyId: killed.id, reward: rules.killReward });
     }
 
@@ -237,15 +284,19 @@ export function createGame({
         if (item.type === 'coin') {
           score.coins += 1;
           spawnBurst(item.x + 10, item.y + 10, '#F5CC62', 6);
+          spawnFloatingText(item.x, item.y + 24, `+${rules.coinScore}`, '#F5CC62');
         } else if (item.type === 'health') {
           healHealth(health, rules.healthRestore);
           spawnBurst(item.x + 10, item.y + 10, '#A3E635', 8);
+          spawnFloatingText(item.x, item.y + 24, `+${rules.healthRestore} HP`, '#A3E635');
         } else if (item.type === 'shield') {
           grantShield(health, rules.shieldHits);
           spawnBurst(item.x + 10, item.y + 10, '#75B9F2', 8);
+          spawnFloatingText(item.x, item.y + 24, 'SHIELD', '#75B9F2');
         } else if (item.type === 'time_warp') {
           activateTimeWarp(powerups, rules);
           spawnBurst(item.x + 10, item.y + 10, '#75B9F2', 10);
+          spawnFloatingText(item.x, item.y + 24, 'TIME WARP', '#75B9F2');
         }
         emit('pickup', { itemType: item.type, itemId: item.id });
       }
@@ -349,7 +400,11 @@ export function createGame({
       failureObstacleId,
       ruleBreakHint,
       entities,
-      particles
+      particles,
+      floatingTexts,
+      shakeTimer,
+      shakeIntensity,
+      landSquashTimer
     });
   }
 
@@ -376,7 +431,11 @@ export function createGame({
       failureObstacleId,
       ruleBreakHint,
       entities,
-      particles
+      particles,
+      floatingTexts,
+      shakeTimer,
+      shakeIntensity,
+      landSquashTimer
     });
   }
 
