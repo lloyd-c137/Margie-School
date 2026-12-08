@@ -17,16 +17,11 @@ const audio = createAudioEngine({ muted: prefs.muted, volume: prefs.volume });
 const renderer = createRenderer(canvas);
 
 const uiState = {
-  mode: 'endless',
-  profile: 'classic',
   worldId: 'desert',
-  missionId: 'mission-00',
   seed: 'margie-01'
 };
 
 const game = createGame({
-  mode: uiState.mode,
-  profile: uiState.profile,
   worldId: uiState.worldId,
   seed: uiState.seed
 });
@@ -52,11 +47,6 @@ function syncUI() {
         game.reset();
         game.start();
         syncUI();
-      },
-      onExitToClassic: () => {
-        uiState.mode = 'endless';
-        uiState.profile = 'classic';
-        applyConfig();
       }
     });
   }
@@ -66,10 +56,7 @@ function applyConfig() {
   input.clearHeld();
   prevStatus = null;
   game.reset({
-    mode: uiState.mode,
-    profile: uiState.profile,
     worldId: uiState.worldId,
-    missionId: uiState.missionId,
     seed: uiState.seed
   });
   renderMenuBar();
@@ -78,22 +65,11 @@ function applyConfig() {
 
 function renderMenuBar() {
   renderMenu(menuEl, uiState, prefs, {
-    onSelectMode: ({ mode, profile }) => {
-      uiState.mode = mode;
-      if (profile) uiState.profile = profile;
-      applyConfig();
-    },
     onSelectWorld: (worldId) => {
       uiState.worldId = worldId;
       applyConfig();
     },
-    onSelectMission: (missionId) => {
-      uiState.mode = 'mission';
-      uiState.missionId = missionId;
-      applyConfig();
-    },
-    onSandboxUpdate: ({ profile, seed }) => {
-      uiState.profile = profile;
+    onSeedUpdate: (seed) => {
       uiState.seed = seed;
       applyConfig();
     },
@@ -116,14 +92,13 @@ function renderMenuBar() {
   });
 }
 
-// Subscribe to simulation events for synthesized sound feedback
 game.subscribe((ev) => {
   if (ev.type === 'jump') audio.playJump();
   else if (ev.type === 'shoot') audio.playShoot();
   else if (ev.type === 'pickup') audio.playPickup(ev.itemType);
   else if (ev.type === 'hit' || ev.type === 'shield_break') audio.playHit();
   else if (ev.type === 'enemy_kill') audio.playKill();
-  else if (ev.type === 'mission_complete') audio.playComplete();
+  else if (ev.type === 'zone_change') audio.playComplete();
   else if (ev.type === 'game_over') audio.playGameOver();
 });
 
@@ -134,7 +109,7 @@ const input = createInputController({
     if (s.status === 'ready') {
       game.start();
       syncUI();
-    } else if (s.status === 'game_over' || s.status === 'mission_complete') {
+    } else if (s.status === 'game_over') {
       input.clearHeld();
       game.reset();
       game.start();
@@ -166,7 +141,6 @@ const input = createInputController({
   }
 });
 
-// Single fixed-timestep requestAnimationFrame loop (bounded catch-up on long frames)
 let lastTime = performance.now();
 let accumulator = 0;
 

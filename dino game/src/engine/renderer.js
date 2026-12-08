@@ -1,3 +1,5 @@
+import { UNIFIED_ZONES } from '../levels/unified-track.js';
+
 /**
  * Terminal Arcade Canvas 2D Renderer.
  * Logical viewport: 960 x 380, ground baseline at y = 310 (so height above ground y=0 maps to screenY = 310).
@@ -301,19 +303,18 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawMissionFinishLine(state) {
-    if (!state.mission) return;
-    const fx = toScreenX(state.mission.finishX, state.dino.x);
-    if (fx < -40 || fx > LOGICAL_WIDTH + 40) return;
+  function drawZoneGates(state) {
+    for (const z of UNIFIED_ZONES) {
+      if (z.startX <= 0) continue;
+      const gx = toScreenX(z.startX, state.dino.x);
+      if (gx < -60 || gx > LOGICAL_WIDTH + 60) continue;
 
-    drawPixelRect(fx, GROUND_Y - 120, 4, 120, '#A3E635');
-    for (let i = 0; i < 4; i++) {
-      drawPixelRect(fx + 4, GROUND_Y - 120 + i * 10, 18, 10, i % 2 === 0 ? '#A3E635' : '#131C28');
+      drawPixelRect(gx, GROUND_Y - 120, 2, 120, 'rgba(163, 230, 53, 0.45)');
+      ctx.fillStyle = '#A3E635';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`ZONE ${z.code}: ${z.name}`, gx, GROUND_Y - 128);
     }
-    ctx.fillStyle = '#A3E635';
-    ctx.font = 'bold 11px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('FINISH', fx + 12, GROUND_Y - 128);
   }
 
   function drawParticles(state, { reducedMotion }) {
@@ -330,7 +331,7 @@ export function createRenderer(canvas) {
   return {
     render(state, prefs = { reducedMotion: false }) {
       drawBackground(state, prefs);
-      drawMissionFinishLine(state);
+      drawZoneGates(state);
       drawItems(state, prefs);
       drawObstacles(state);
       drawEnemies(state);

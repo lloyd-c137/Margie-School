@@ -20,7 +20,7 @@ export function tryFireProjectile(combat, dino, rules) {
   const proj = {
     id: combat.nextProjectileId++,
     x: dino.x + dino.width,
-    y: dino.y + Math.max(10, dino.height * 0.55),
+    y: dino.y + Math.max(10, dino.height * 0.65),
     width: rules.projectileWidth,
     height: rules.projectileHeight,
     vx: dino.speed + rules.projectileSpeed,

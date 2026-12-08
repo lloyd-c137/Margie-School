@@ -2,9 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { createGame } from '../../src/engine/game.js';
 
 /**
- * Helper: plays a run using legal inputs only (jump over low obstacles, duck under mid pterodactyls).
+ * Helper: plays the unified track using legal inputs (jump, duck, attack).
  */
-function playLegalRun(game, maxSeconds = 25) {
+function playUnifiedRun(game, maxSeconds = 40) {
   const events = [];
   const unsub = game.subscribe((e) => events.push(e));
   game.start();
@@ -13,6 +13,15 @@ function playLegalRun(game, maxSeconds = 25) {
     const dino = s.dino;
     let jump = false;
     let duck = false;
+    let attack = false;
+
+    for (const enemy of s.entities.enemies) {
+      if (!enemy.alive) continue;
+      const dist = enemy.x - (dino.x + dino.width);
+      if (dist > 0 && dist < 380 && s.combat.cooldownTimer <= 0) {
+        attack = true;
+      }
+    }
 
     for (const obs of s.entities.obstacles) {
       const dist = obs.x - (dino.x + dino.width);
@@ -30,77 +39,51 @@ function playLegalRun(game, maxSeconds = 25) {
         }
       }
     }
-    return { jump, duck };
+
+    return { jump, duck, attack };
   });
 
   unsub();
   return { finalState: game.getState(), events };
 }
 
-describe('Deterministic Missions & Rule-Breaking Verification', () => {
-  it('Mission 00 (The Beginning): completes cleanly under default rules with legal inputs', () => {
-    const game = createGame({ mode: 'mission', missionId: 'mission-00' });
-    const { finalState, events } = playLegalRun(game, 15);
+describe('Unified Track Progression & Rule-Breaking Verification', () => {
+  it('clears Zone 01 (The Beginning) under default rules and is blocked by Zone 02 115 px wall', () => {
+    const game = createGame({ explicitOverrides: { maxHealth: 1 } });
+    const { finalState, events } = playUnifiedRun(game, 25);
 
-    expect(finalState.status).toBe('mission_complete');
-    expect(events.some((e) => e.type === 'mission_complete')).toBe(true);
+    // Cleared Zone 01 -> entered Zone 02 -> blocked by 115 px wall
+    expect(events.some((e) => e.type === 'zone_change' && e.zone.id === 'zone-02')).toBe(true);
+    expect(finalState.status).toBe('game_over');
+    expect(finalState.failureObstacleId).toBe('z2-wall');
+    expect(finalState.ruleBreakHint).toContain('Impossible Jump');
   });
 
-  it('Mission 01 (Impossible Jump): fails under default rules (jumpPower=540) and succeeds with jumpPower=800', () => {
-    // 1. Default rules: cannot cross 115 px wall at x=4200
-    const defaultGame = createGame({ mode: 'mission', missionId: 'mission-01' });
-    const defaultRun = playLegalRun(defaultGame, 25);
-
-    expect(defaultRun.finalState.status).toBe('game_over');
-    expect(defaultRun.finalState.failureReason).toBe('wall');
-    expect(defaultRun.finalState.dino.x).toBeLessThan(4250);
-
-    // 2. Modified source rule: jumpPower = 800 (~177.8 px jump height) clears wall and finishes at x=6000
-    const moddedGame = createGame({
-      mode: 'mission',
-      missionId: 'mission-01',
-      explicitOverrides: { jumpPower: 800 }
+  it('clears Zone 02 wall with jumpPower=800 and is stopped at Zone 03 fatal barrier unless invincible=true', () => {
+    const jumpModGame = createGame({
+      explicitOverrides: { maxHealth: 1, jumpPower: 800 }
     });
-    const moddedRun = playLegalRun(moddedGame, 25);
+    const jumpRun = playUnifiedRun(jumpModGame, 30);
 
-    expect(moddedRun.finalState.status).toBe('mission_complete');
-    expect(moddedRun.events.some((e) => e.type === 'mission_complete')).toBe(true);
-    expect(moddedRun.finalState.dino.x).toBeGreaterThanOrEqual(6000);
+    expect(jumpRun.events.some((e) => e.type === 'zone_change' && e.zone.id === 'zone-03')).toBe(true);
+    expect(jumpRun.finalState.status).toBe('game_over');
+    expect(jumpRun.finalState.failureObstacleId).toBe('z3-barrier');
+
+    const invGame = createGame({
+      explicitOverrides: { maxHealth: 1, jumpPower: 800, invincible: true }
+    });
+    const invRun = playUnifiedRun(invGame, 35);
+    expect(invRun.events.some((e) => e.type === 'zone_change' && e.zone.id === 'zone-04')).toBe(true);
   });
 
-  it('Mission 02 (No Way Out): dies at forced barrier under default rules and completes with invincible=true', () => {
-    const defaultGame = createGame({ mode: 'mission', missionId: 'mission-02' });
-    const defaultRun = playLegalRun(defaultGame, 20);
-
-    expect(defaultRun.finalState.status).toBe('game_over');
-    expect(defaultRun.finalState.failureReason).toBe('wall');
-
-    const moddedGame = createGame({
-      mode: 'mission',
-      missionId: 'mission-02',
-      explicitOverrides: { invincible: true }
+  it('clears Zone 04 wide spike chasm and enters Endless Overdrive when movement & invincibility rules are broken', () => {
+    const fullBreakGame = createGame({
+      explicitOverrides: { jumpPower: 800, invincible: true, runSpeed: 900 }
     });
-    const moddedRun = playLegalRun(moddedGame, 20);
+    const run = playUnifiedRun(fullBreakGame, 16);
 
-    expect(moddedRun.finalState.status).toBe('mission_complete');
-    expect(moddedRun.events.some((e) => e.type === 'mission_complete')).toBe(true);
-  });
-
-  it('Mission 03 (One More Jump): fails wide 380 px spike field by default and succeeds with runSpeed=900', () => {
-    const defaultGame = createGame({ mode: 'mission', missionId: 'mission-03' });
-    const defaultRun = playLegalRun(defaultGame, 20);
-
-    expect(defaultRun.finalState.status).toBe('game_over');
-    expect(defaultRun.finalState.failureReason).toBe('spikes');
-
-    const moddedGame = createGame({
-      mode: 'mission',
-      missionId: 'mission-03',
-      explicitOverrides: { runSpeed: 900 }
-    });
-    const moddedRun = playLegalRun(moddedGame, 15);
-
-    expect(moddedRun.finalState.status).toBe('mission_complete');
-    expect(moddedRun.events.some((e) => e.type === 'mission_complete')).toBe(true);
+    expect(run.events.some((e) => e.type === 'zone_change' && e.zone.id === 'zone-endless')).toBe(true);
+    expect(run.finalState.zone.id).toBe('zone-endless');
+    expect(run.finalState.status).toBe('running');
   });
 });

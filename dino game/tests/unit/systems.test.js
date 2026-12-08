@@ -48,7 +48,7 @@ describe('Game Systems: Health, Power-ups, Combat & Score', () => {
     const res = applyDamage(h, 10, rules);
     expect(res.damaged).toBe(false);
     expect(res.reason).toBe('invincible');
-    expect(h.hp).toBe(1);
+    expect(h.hp).toBe(3);
   });
 
   it('activates Time Warp for exact real duration and expires without permanent stacking', () => {
@@ -92,8 +92,8 @@ describe('Game Systems: Health, Power-ups, Combat & Score', () => {
     expect(totalKills).toBe(1);
   });
 
-  it('disables combat in Classic mode', () => {
-    const rules = resolveRules({ profile: 'classic' });
+  it('respects combatEnabled=false override when explicitly disabled', () => {
+    const rules = resolveRules({ explicitOverrides: { combatEnabled: false } });
     const dino = createDino(rules);
     const combat = createCombatState();
     expect(tryFireProjectile(combat, dino, rules)).toBeNull();

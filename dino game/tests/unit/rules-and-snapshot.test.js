@@ -6,8 +6,6 @@ describe('Rule Precedence, Determinism, Snapshot & Baseline Boundaries', () => {
   it('enforces rule precedence and validates invalid values', () => {
     const rules = resolveRules({
       worldId: 'moon',
-      profile: 'classic',
-      levelOverrides: { maxHealth: 2 },
       explicitOverrides: { maxHealth: 5, jumpPower: 800 }
     });
     expect(rules.maxHealth).toBe(5);
@@ -18,7 +16,7 @@ describe('Rule Precedence, Determinism, Snapshot & Baseline Boundaries', () => {
   });
 
   it('reproduces identical simulation after snapshot export/import and rejects invalid snapshots', () => {
-    const gameA = createGame({ mode: 'endless', profile: 'enhanced', seed: 42 });
+    const gameA = createGame({ worldId: 'desert', seed: 42 });
     gameA.start();
     gameA.stepSeconds(1.2, (s, i) => ({ jump: i === 5, attack: i === 20 }));
 
@@ -26,7 +24,7 @@ describe('Rule Precedence, Determinism, Snapshot & Baseline Boundaries', () => {
     gameA.stepSeconds(1.0, { jump: false });
     const stateAEnd = gameA.getState();
 
-    const gameB = createGame({ mode: 'endless', profile: 'classic', seed: 999 });
+    const gameB = createGame({ worldId: 'moon', seed: 999 });
     gameB.importSnapshot(snap);
     gameB.stepSeconds(1.0, { jump: false });
     const stateBEnd = gameB.getState();
@@ -40,7 +38,7 @@ describe('Rule Precedence, Determinism, Snapshot & Baseline Boundaries', () => {
   });
 
   it('does not allow double-jump in baseline rules', () => {
-    const game = createGame({ mode: 'endless', profile: 'enhanced', seed: 101 });
+    const game = createGame({ seed: 101 });
     game.start();
     game.step({ jump: true });
     const afterFirstJump = game.getState();
@@ -54,7 +52,7 @@ describe('Rule Precedence, Determinism, Snapshot & Baseline Boundaries', () => {
   });
 
   it('pauses, resumes, and resets cleanly without leaking state', () => {
-    const game = createGame({ mode: 'endless', profile: 'classic', seed: 77 });
+    const game = createGame({ seed: 77 });
     game.start();
     game.stepSeconds(0.5);
     const xBeforePause = game.getState().dino.x;

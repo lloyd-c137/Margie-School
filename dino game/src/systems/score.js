@@ -25,11 +25,8 @@ export function updateScore(score, dinoX, rules) {
   return score.total;
 }
 
-export function getScoreKey(mode, profile, worldId) {
-  if (mode === 'endless') {
-    return `endless:${profile}:${worldId}`;
-  }
-  return null; // Sandbox and Missions do not mix into Endless high scores
+export function getScoreKey(worldId) {
+  return `unified:${worldId}`;
 }
 
 export function loadHighScores(storage = globalThis.localStorage) {

@@ -8,19 +8,18 @@ import { createPowerupsState, activateTimeWarp, stepPowerups } from '../systems/
 import { createCombatState, tryFireProjectile, stepCombat } from '../systems/combat.js';
 import { createScoreState, updateScore, getScoreKey, loadHighScores, saveHighScore } from '../systems/score.js';
 import { createSpawnerState, stepEndlessSpawner } from '../modes/endless.js';
-import { getMissionById } from '../modes/mission.js';
+import { buildUnifiedEntities, ENDLESS_START_X, getZoneForX, getRuleBreakHint } from '../levels/unified-track.js';
 
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 2;
 export const FIXED_DT = 1 / 60;
 
 /**
- * Creates a deterministic, headless-capable Break the Rules game simulation.
+ * Creates the deterministic, headless-capable Break the Rules game simulation.
+ * Single unified mode: authored Break the Rules zones (01-04) flowing seamlessly
+ * into infinite seeded Endless Overdrive.
  */
 export function createGame({
-  mode = 'endless', // 'endless' | 'mission' | 'sandbox'
-  profile = 'classic', // 'classic' | 'enhanced'
-  worldId = 'desert', // 'desert' | 'moon'
-  missionId = 'mission-00',
+  worldId = 'desert',
   seed = 20261208,
   explicitOverrides = {},
   storage = globalThis.localStorage
@@ -28,23 +27,20 @@ export function createGame({
   const listeners = new Set();
 
   let config = {
-    mode,
-    profile,
     worldId,
-    missionId,
     seed,
     explicitOverrides
   };
 
   let rules = null;
   let rng = null;
-  let status = 'ready'; // 'ready' | 'running' | 'paused' | 'game_over' | 'mission_complete'
+  let status = 'ready'; // 'ready' | 'running' | 'paused' | 'game_over'
   let simTime = 0;
   let worldTime = 0;
   let tickCount = 0;
   let highScore = 0;
   let isNewBest = false;
-  let currentMission = null;
+  let currentZone = null;
   let spawner = null;
   let dino = null;
   let health = null;
@@ -54,6 +50,8 @@ export function createGame({
   let entities = null;
   let particles = [];
   let failureReason = null;
+  let failureObstacleId = null;
+  let ruleBreakHint = null;
 
   function emit(type, payload = {}) {
     const event = { type, tick: tickCount, simTime, ...payload };
@@ -63,40 +61,16 @@ export function createGame({
   }
 
   function refreshHighScore() {
-    const key = getScoreKey(config.mode, config.profile, config.worldId);
-    if (!key) {
-      highScore = 0;
-      return;
-    }
+    const key = getScoreKey(config.worldId);
     const all = loadHighScores(storage);
     highScore = Number(all[key]) || 0;
   }
 
   function initRun(nextConfig = {}) {
     config = { ...config, ...nextConfig };
-    currentMission =
-      config.mode === 'mission'
-        ? getMissionById(config.missionId)
-        : config.mode === 'sandbox' && config.missionId
-        ? getMissionById(config.missionId)
-        : null;
-
-    const effectiveWorld =
-      config.mode === 'mission' && currentMission
-        ? currentMission.worldId
-        : config.worldId;
-
-    const effectiveProfile =
-      config.mode === 'mission'
-        ? 'classic'
-        : config.profile;
-
-    const levelOverrides = currentMission ? currentMission.levelOverrides : {};
 
     rules = resolveRules({
-      worldId: effectiveWorld,
-      profile: effectiveProfile,
-      levelOverrides,
+      worldId: config.worldId,
       explicitOverrides: config.explicitOverrides
     });
 
@@ -107,6 +81,8 @@ export function createGame({
     tickCount = 0;
     isNewBest = false;
     failureReason = null;
+    failureObstacleId = null;
+    ruleBreakHint = null;
     particles = [];
 
     dino = createDino(rules);
@@ -114,15 +90,10 @@ export function createGame({
     powerups = createPowerupsState();
     combat = createCombatState();
     score = createScoreState();
+    currentZone = getZoneForX(0);
 
-    if (currentMission) {
-      entities = currentMission.buildEntities();
-      spawner = null;
-    } else {
-      entities = { obstacles: [], enemies: [], items: [] };
-      spawner = createSpawnerState(740);
-      stepEndlessSpawner(spawner, entities, dino.x, dino.speed, rules, rng);
-    }
+    entities = buildUnifiedEntities();
+    spawner = createSpawnerState(ENDLESS_START_X);
 
     refreshHighScore();
   }
@@ -166,13 +137,19 @@ export function createGame({
       if (res.died) {
         status = 'game_over';
         failureReason = sourceType;
-        const key = getScoreKey(config.mode, config.profile, config.worldId);
-        if (key) {
-          const saved = saveHighScore(key, score.total, storage);
-          highScore = Math.max(highScore, saved.highScore);
-          isNewBest = Boolean(saved.isNewBest);
-        }
-        emit('game_over', { score: score.total, highScore, isNewBest, reason: sourceType });
+        failureObstacleId = sourceId;
+        ruleBreakHint = getRuleBreakHint(sourceId);
+        const key = getScoreKey(config.worldId);
+        const saved = saveHighScore(key, score.total, storage);
+        highScore = Math.max(highScore, saved.highScore);
+        isNewBest = Boolean(saved.isNewBest);
+        emit('game_over', {
+          score: score.total,
+          highScore,
+          isNewBest,
+          reason: sourceType,
+          obstacleId: sourceId
+        });
       }
     }
   }
@@ -193,9 +170,10 @@ export function createGame({
     const worldDt = FIXED_DT * powerups.timeScale;
     worldTime += worldDt;
 
-    // 2. Speed progression in Endless/Sandbox
-    if (!currentMission && rules.acceleration > 0) {
-      dino.speed = Math.min(rules.maxSpeed, rules.baseSpeed + worldTime * rules.acceleration);
+    // 2. Speed progression: authored zones use runSpeed; Endless Overdrive accelerates smoothly
+    if (dino.x >= ENDLESS_START_X && rules.acceleration > 0) {
+      const endlessTime = (dino.x - ENDLESS_START_X) / Math.max(1, rules.runSpeed);
+      dino.speed = Math.min(rules.maxSpeed, Math.max(rules.runSpeed, rules.baseSpeed) + endlessTime * rules.acceleration);
     } else {
       dino.speed = rules.runSpeed;
     }
@@ -216,10 +194,19 @@ export function createGame({
     if (dino.justJumped) emit('jump');
     if (dino.justLanded) emit('land');
 
-    // 5. Move obstacles (pterodactyls) & enemies
+    // Zone progression check
+    const nextZone = getZoneForX(dino.x);
+    if (nextZone.id !== currentZone.id) {
+      currentZone = nextZone;
+      spawnBurst(dino.x + 20, dino.y + 40, '#A3E635', 10);
+      emit('zone_change', { zone: currentZone });
+    }
+
+    // 5. Move active obstacles & enemies (only when within active horizon so authored timing stays consistent)
+    const activeHorizon = dino.x + 1100;
     for (const obs of entities.obstacles) {
       obs.animTime += worldDt;
-      if (obs.vx !== 0) {
+      if (obs.vx !== 0 && obs.x < activeHorizon) {
         obs.x += obs.vx * worldDt;
       }
     }
@@ -229,7 +216,9 @@ export function createGame({
       if (enemy.hitFlashTimer > 0) {
         enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - FIXED_DT);
       }
-      enemy.x += enemy.vx * worldDt;
+      if (enemy.x < activeHorizon) {
+        enemy.x += enemy.vx * worldDt;
+      }
     }
 
     // 6. Combat step
@@ -283,21 +272,11 @@ export function createGame({
       }
     }
 
-    // 9. Score & Mission finish check
+    // 9. Score update
     updateScore(score, dino.x, rules);
 
-    if (status === 'running' && currentMission && dino.x >= currentMission.finishX) {
-      status = 'mission_complete';
-      spawnBurst(dino.x + 20, dino.y + 30, '#A3E635', 16);
-      emit('mission_complete', {
-        missionId: currentMission.id,
-        score: score.total,
-        distance: dino.x
-      });
-    }
-
-    // 10. Endless/Sandbox spawning
-    if (status === 'running' && !currentMission && spawner) {
+    // 10. Endless Overdrive spawner kicks in as dino approaches ENDLESS_START_X
+    if (status === 'running' && dino.x + 1250 >= ENDLESS_START_X && spawner) {
       stepEndlessSpawner(spawner, entities, dino.x, dino.speed, rules, rng);
     }
 
@@ -358,17 +337,7 @@ export function createGame({
       worldTime,
       config,
       rules,
-      mission: currentMission
-        ? {
-            id: currentMission.id,
-            code: currentMission.code,
-            name: currentMission.name,
-            subtitle: currentMission.subtitle,
-            finishX: currentMission.finishX,
-            intentionallyImpossible: currentMission.intentionallyImpossible,
-            hint: currentMission.hint
-          }
-        : null,
+      zone: currentZone,
       dino,
       health,
       powerups,
@@ -377,6 +346,8 @@ export function createGame({
       highScore,
       isNewBest,
       failureReason,
+      failureObstacleId,
+      ruleBreakHint,
       entities,
       particles
     });
@@ -392,6 +363,7 @@ export function createGame({
       worldTime,
       config,
       rules,
+      zone: currentZone,
       spawner,
       dino,
       health,
@@ -401,6 +373,8 @@ export function createGame({
       highScore,
       isNewBest,
       failureReason,
+      failureObstacleId,
+      ruleBreakHint,
       entities,
       particles
     });
@@ -430,6 +404,7 @@ export function createGame({
     simTime = snapshot.simTime;
     worldTime = snapshot.worldTime;
     rules = structuredClone(snapshot.rules);
+    currentZone = snapshot.zone ? structuredClone(snapshot.zone) : getZoneForX(snapshot.dino.x);
     spawner = snapshot.spawner ? structuredClone(snapshot.spawner) : null;
     dino = structuredClone(snapshot.dino);
     health = structuredClone(snapshot.health);
@@ -439,6 +414,8 @@ export function createGame({
     highScore = snapshot.highScore;
     isNewBest = Boolean(snapshot.isNewBest);
     failureReason = snapshot.failureReason || null;
+    failureObstacleId = snapshot.failureObstacleId || null;
+    ruleBreakHint = snapshot.ruleBreakHint || null;
     entities = structuredClone(snapshot.entities);
     particles = structuredClone(snapshot.particles || []);
     return getState();

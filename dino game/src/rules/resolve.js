@@ -39,41 +39,25 @@ function validateRules(rules) {
 }
 
 /**
- * Resolves effective game rules using explicit precedence:
+ * Resolves effective game rules for the unified Break the Rules mode:
  * 1. Base source rules (rules/*.js)
- * 2. World & mode profile defaults (Classic vs Enhanced, Desert vs Moon)
- * 3. Level overrides (e.g. Mission 01 forces 1 HP)
- * 4. Explicit developer/test overrides (highest priority)
+ * 2. World config (desert / moon)
+ * 3. Explicit developer/test overrides (highest priority)
  */
 export function resolveRules({
   worldId = 'desert',
-  profile = 'classic',
-  levelOverrides = {},
   explicitOverrides = {}
 } = {}) {
   const world = WORLDS[worldId] || WORLDS.desert;
-
-  const profileOverrides =
-    profile === 'enhanced'
-      ? {
-          maxHealth: PLAYER.maxHealth,
-          combatEnabled: true,
-          itemsEnabled: true,
-          richObstacles: true
-        }
-      : {
-          maxHealth: 1,
-          combatEnabled: false,
-          itemsEnabled: false,
-          richObstacles: false
-        };
 
   const base = {
     ...PLAYER,
     ...DIFFICULTY,
     ...COMBAT,
     ...ITEMS,
-    combatEnabled: COMBAT.enabled,
+    combatEnabled: true,
+    itemsEnabled: true,
+    richObstacles: true,
     worldId: world.id,
     worldName: world.name,
     gravityMultiplier: world.gravityMultiplier,
@@ -81,15 +65,11 @@ export function resolveRules({
     dayNightPeriod: world.dayNightPeriod
   };
 
-  // Merge in strict precedence order
   const merged = {
     ...base,
-    ...profileOverrides,
-    ...levelOverrides,
     ...explicitOverrides
   };
 
-  // Compute effective gravity after world multiplier unless explicitOverrides set effectiveGravity directly
   merged.effectiveGravity = merged.gravity * merged.gravityMultiplier;
 
   return validateRules(merged);

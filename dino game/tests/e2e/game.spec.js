@@ -5,8 +5,8 @@ import path from 'node:path';
 const SCREENSHOT_DIR = path.resolve('docs/screenshots');
 fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 
-test.describe('Break the Rules — Dino Game E2E', () => {
-  test('verifies all modes, keyboard controls, pause/retry, persistence, viewports, and captures screenshots', async ({ page }) => {
+test.describe('Break the Rules — Unified Single-Mode E2E', () => {
+  test('verifies unified rich gameplay, keyboard controls, pause/retry, moon world, seed, mute persistence, and viewports', async ({ page }) => {
     const consoleErrors = [];
     const pageErrors = [];
     page.on('console', (msg) => {
@@ -18,19 +18,23 @@ test.describe('Break the Rules — Dino Game E2E', () => {
 
     // 1. Initial ready state at 1440x900
     await expect(page.getByTestId('overlay-ready')).toBeVisible();
-    await expect(page.locator('#game-canvas')).toBeVisible();
+    await expect(page.locator('#hud')).toContainText('HP (3/3)');
+    await expect(page.locator('#hud')).toContainText('WEAPON READY [X]');
+    await expect(page.locator('#hud')).toContainText('01 THE BEGINNING');
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01-initial-ready.png') });
 
-    // 2. Classic Gameplay: Space to start, Space to jump, verify score advances
+    // 2. Start unified run, jump, duck, and fire ranged attack [X]
     await page.keyboard.press('Space');
     await expect(page.getByTestId('overlay-ready')).toBeHidden();
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(350);
     await page.keyboard.press('Space'); // Jump
+    await page.waitForTimeout(250);
+    await page.keyboard.press('KeyX'); // Shoot
     await page.waitForTimeout(350);
 
     const scoreText = await page.getByTestId('hud-score').innerText();
     expect(Number(scoreText)).toBeGreaterThan(0);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-classic-gameplay.png') });
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-unified-gameplay.png') });
 
     // 3. Pause & Resume via Escape
     await page.keyboard.press('Escape');
@@ -38,57 +42,28 @@ test.describe('Break the Rules — Dino Game E2E', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('overlay-paused')).toBeHidden();
 
-    // 4. Let dino collide to verify Game Over & Retry
-    await expect(page.getByTestId('overlay-gameover')).toBeVisible({ timeout: 10000 });
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05-game-over.png') });
-
+    // 4. Restart via R
     await page.keyboard.press('KeyR');
-    await expect(page.getByTestId('overlay-gameover')).toBeHidden();
+    await expect(page.getByTestId('overlay-ready')).toBeHidden();
 
-    // 5. Enhanced Gameplay: 3 HP, Weapon [X], pickups
-    await page.getByRole('button', { name: 'ENHANCED' }).click();
-    await expect(page.getByTestId('overlay-ready')).toBeVisible();
-    await expect(page.locator('#hud')).toContainText('HP (3/3)');
-    await expect(page.locator('#hud')).toContainText('WEAPON READY [X]');
-    await page.keyboard.press('Space');
-    await page.waitForTimeout(300);
-    await page.keyboard.press('KeyX'); // Fire projectile
-    await page.waitForTimeout(350);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-enhanced-gameplay.png') });
-
-    // 6. Mission 01: Impossible Jump
-    await page.getByRole('button', { name: 'MISSION' }).click();
-    await page.getByRole('button', { name: 'M01' }).click();
-    await expect(page.getByTestId('mission-hint')).toBeVisible();
-    await page.keyboard.press('Space');
-    await page.waitForTimeout(600);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '04-mission-01.png') });
-
-    // 7. Moon World
-    await page.getByRole('button', { name: 'CLASSIC' }).click();
+    // 5. Switch to Moon World
     await page.getByRole('button', { name: 'MOON' }).click();
     await expect(page.locator('#hud')).toContainText('MOON');
     await page.keyboard.press('Space');
     await page.waitForTimeout(300);
     await page.keyboard.press('Space');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(350);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '07-moon-world.png') });
 
-    // 8. Sandbox Mode + Seed
-    await page.getByRole('button', { name: 'SANDBOX' }).click();
-    await page.locator('#sb-seed').fill('e2e-seed-99');
-    await page.getByRole('button', { name: 'APPLY' }).click();
-    await page.keyboard.press('Space');
-    await page.waitForTimeout(450);
-    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '08-sandbox.png') });
-
-    // 9. Mute persistence across reload
+    // 6. Apply Seed & Mute Persistence
+    await page.locator('#sb-seed').fill('unified-seed-77');
+    await page.getByRole('button', { name: 'APPLY SEED' }).click();
     await page.locator('#pref-mute').click();
     await expect(page.locator('#pref-mute')).toHaveText('MUTED');
     await page.reload();
     await expect(page.locator('#pref-mute')).toHaveText('MUTED');
 
-    // 10. Desktop viewport resize checks (1280x720 and 1920x1080)
+    // 7. Desktop viewport checks (1280x720 and 1920x1080)
     for (const vp of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]) {
       await page.setViewportSize(vp);
       await page.waitForTimeout(100);
