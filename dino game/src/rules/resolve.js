@@ -3,61 +3,35 @@ import { WORLDS } from './world.js';
 import { DIFFICULTY } from './difficulty.js';
 import { COMBAT } from './combat.js';
 import { ITEMS } from './items.js';
-
-const POSITIVE_NUMBERS = [
-  'maxHealth',
-  'runSpeed',
-  'jumpPower',
-  'gravity',
-  'fastFallGravityMultiplier',
-  'standWidth',
-  'standHeight',
-  'duckWidth',
-  'duckHeight',
-  'damageImmunityDuration',
-  'gravityMultiplier',
-  'baseSpeed',
-  'maxSpeed',
-  'attackDamage',
-  'attackCooldown',
-  'projectileSpeed'
-];
-
-function validateRules(rules) {
-  for (const key of POSITIVE_NUMBERS) {
-    if (key in rules && (!Number.isFinite(rules[key]) || rules[key] <= 0)) {
-      throw new Error(`Invalid rule "${key}": expected positive finite number, got ${rules[key]}`);
-    }
-  }
-  if (typeof rules.invincible !== 'boolean') {
-    throw new Error(`Invalid rule "invincible": expected boolean, got ${rules.invincible}`);
-  }
-  if (typeof rules.combatEnabled !== 'boolean') {
-    throw new Error(`Invalid rule "combatEnabled": expected boolean, got ${rules.combatEnabled}`);
-  }
-  return rules;
-}
+import { RULE_REGISTRY } from './registry.js';
 
 /**
- * Resolves effective game rules for the unified Break the Rules mode:
- * 1. Base source rules (rules/*.js)
- * 2. World config (desert / moon)
- * 3. Explicit developer/test overrides (highest priority)
+ * Resolves effective game rules using strict precedence:
+ * 1. Base registry defaults & source files (rules/*.js)
+ * 2. World defaults (desert / moon)
+ * 3. Stage preset overrides (Campaign stages L01..L06 or Free Play / Free Lab)
+ * 4. Runtime rule overrides (validated via Rule Registry)
+ * 5. Explicit developer/test overrides (never exposed to AI tools)
  */
 export function resolveRules({
   worldId = 'desert',
+  stagePreset = {},
+  runtimeOverrides = {},
   explicitOverrides = {}
 } = {}) {
   const world = WORLDS[worldId] || WORLDS.desert;
 
+  const registryDefaults = {};
+  for (const [id, def] of Object.entries(RULE_REGISTRY)) {
+    registryDefaults[id] = def.defaultValue;
+  }
+
   const base = {
+    ...registryDefaults,
     ...PLAYER,
     ...DIFFICULTY,
     ...COMBAT,
     ...ITEMS,
-    combatEnabled: true,
-    itemsEnabled: true,
-    richObstacles: true,
     worldId: world.id,
     worldName: world.name,
     gravityMultiplier: world.gravityMultiplier,
@@ -65,12 +39,24 @@ export function resolveRules({
     dayNightPeriod: world.dayNightPeriod
   };
 
+  // World effective gravity default (only if not explicitly overridden by stage/runtime)
+  base.effectiveGravity = base.gravity * world.gravityMultiplier;
+
   const merged = {
     ...base,
+    ...stagePreset,
+    ...runtimeOverrides,
     ...explicitOverrides
   };
 
-  merged.effectiveGravity = merged.gravity * merged.gravityMultiplier;
+  // Reconcile maxSpeed with runSpeed so speed edits always take effect
+  if (merged.runSpeed > merged.maxSpeed) {
+    merged.maxSpeed = merged.runSpeed;
+  }
 
-  return validateRules(merged);
+  if (!Number.isFinite(merged.gravity) || merged.gravity <= 0 || !Number.isFinite(merged.effectiveGravity) || merged.effectiveGravity <= 0) {
+    throw new Error(`Invalid gravity rule: ${merged.gravity}`);
+  }
+
+  return merged;
 }

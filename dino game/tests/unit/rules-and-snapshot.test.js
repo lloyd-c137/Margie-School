@@ -16,7 +16,7 @@ describe('Rule Precedence, Determinism, Snapshot & Baseline Boundaries', () => {
   });
 
   it('reproduces identical simulation after snapshot export/import and rejects invalid snapshots', () => {
-    const gameA = createGame({ worldId: 'desert', seed: 42 });
+    const gameA = createGame({ mode: 'free_play', worldId: 'desert', seed: 42 });
     gameA.start();
     gameA.stepSeconds(1.2, (s, i) => ({ jump: i === 5, attack: i === 20 }));
 
@@ -24,7 +24,7 @@ describe('Rule Precedence, Determinism, Snapshot & Baseline Boundaries', () => {
     gameA.stepSeconds(1.0, { jump: false });
     const stateAEnd = gameA.getState();
 
-    const gameB = createGame({ worldId: 'moon', seed: 999 });
+    const gameB = createGame({ mode: 'free_play', worldId: 'moon', seed: 999 });
     gameB.importSnapshot(snap);
     gameB.stepSeconds(1.0, { jump: false });
     const stateBEnd = gameB.getState();

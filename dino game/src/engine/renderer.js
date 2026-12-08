@@ -211,6 +211,32 @@ export function createRenderer(canvas) {
       }
     }
 
+    // Campaign stage zones (L01 Bonus Zone / L02 Hazard Field)
+    if (state.stage && state.stage.bonusZone) {
+      const bz = state.stage.bonusZone;
+      const sx = toScreenX(bz.startX, dino.x);
+      const ex = toScreenX(bz.endX, dino.x);
+      if (ex > 0 && sx < LOGICAL_WIDTH) {
+        const left = Math.max(0, sx);
+        const right = Math.min(LOGICAL_WIDTH, ex);
+        ctx.fillStyle = 'rgba(163, 230, 53, 0.08)';
+        ctx.fillRect(Math.round(left), GROUND_Y - 12, Math.round(right - left), 12);
+        drawPixelRect(left, GROUND_Y, right - left, 2, '#A3E635');
+      }
+    }
+
+    if (state.stage && state.stage.hazardField) {
+      const hf = state.stage.hazardField;
+      const sx = toScreenX(hf.startX, dino.x);
+      if (sx < LOGICAL_WIDTH) {
+        const left = Math.max(0, sx);
+        const pulse = 0.05 + 0.06 * Math.abs(Math.sin(state.simTime * 3));
+        ctx.fillStyle = `rgba(232, 93, 104, ${pulse.toFixed(2)})`;
+        ctx.fillRect(Math.round(left), GROUND_Y - 14, LOGICAL_WIDTH - Math.round(left), 14);
+        drawPixelRect(left, GROUND_Y, LOGICAL_WIDTH - left, 2, '#E85D68');
+      }
+    }
+
     // Time Warp visual speed-lines & cool tint
     if (state.powerups.timeWarpTimer > 0) {
       ctx.fillStyle = 'rgba(117, 185, 242, 0.05)';
@@ -289,14 +315,27 @@ export function createRenderer(canvas) {
       }
     }
 
+    const entityScale = state.rules.scale || 1;
     const palette = getDinoPalette(state, false);
     const pivotX = x + dino.width * 0.5;
     const pivotY = y + dino.height;
 
+    // Jetpack flame
+    if (dino.jetpackActive && !reducedMotion) {
+      drawPixelRect(x + 2 * entityScale, y + dino.height - 6 * entityScale, 6 * entityScale, 10 * entityScale, '#F5CC62');
+      drawPixelRect(x + 4 * entityScale, y + dino.height + 2 * entityScale, 4 * entityScale, 6 * entityScale, '#E85D68');
+    }
+
+    // Dash trail
+    if (dino.dashTimer > 0 && !reducedMotion) {
+      const ghostPal = getDinoPalette(state, true);
+      drawSpriteMatrix(ctx, matrix, x - 16 * entityScale, y, 2 * entityScale, ghostPal);
+    }
+
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.scale(scaleX, scaleY);
-    drawSpriteMatrix(ctx, matrix, -dino.width * 0.5, -dino.height, 2, palette);
+    drawSpriteMatrix(ctx, matrix, -dino.width * 0.5, -dino.height, 2 * entityScale, palette);
     ctx.restore();
 
     ctx.globalAlpha = 1;
@@ -460,6 +499,20 @@ export function createRenderer(canvas) {
   }
 
   function drawZoneGates(state) {
+    if (state.stage) {
+      if (state.stage.finishX) {
+        const fx = toScreenX(state.stage.finishX, state.dino.x);
+        if (fx >= -80 && fx <= LOGICAL_WIDTH + 80) {
+          drawPixelRect(fx - 2, GROUND_Y - 120, 4, 120, '#75B9F2');
+          ctx.fillStyle = '#75B9F2';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('ROUTE END', fx, GROUND_Y - 128);
+        }
+      }
+      return;
+    }
+
     for (const z of UNIFIED_ZONES) {
       if (z.startX <= 0) continue;
       const gx = toScreenX(z.startX, state.dino.x);

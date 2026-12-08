@@ -47,9 +47,9 @@ function playUnifiedRun(game, maxSeconds = 40) {
   return { finalState: game.getState(), events };
 }
 
-describe('Unified Track Progression & Rule-Breaking Verification', () => {
+describe('Free Play Unified Track Progression & Rule-Breaking Verification', () => {
   it('clears Zone 01 (The Beginning) under default rules and is blocked by Zone 02 115 px wall', () => {
-    const game = createGame({ explicitOverrides: { maxHealth: 1 } });
+    const game = createGame({ mode: 'free_play', explicitOverrides: { maxHealth: 1 } });
     const { finalState, events } = playUnifiedRun(game, 25);
 
     // Cleared Zone 01 -> entered Zone 02 -> blocked by 115 px wall
@@ -61,6 +61,7 @@ describe('Unified Track Progression & Rule-Breaking Verification', () => {
 
   it('clears Zone 02 wall with jumpPower=800 and is stopped at Zone 03 fatal barrier unless invincible=true', () => {
     const jumpModGame = createGame({
+      mode: 'free_play',
       explicitOverrides: { maxHealth: 1, jumpPower: 800 }
     });
     const jumpRun = playUnifiedRun(jumpModGame, 30);
@@ -70,6 +71,7 @@ describe('Unified Track Progression & Rule-Breaking Verification', () => {
     expect(jumpRun.finalState.failureObstacleId).toBe('z3-barrier');
 
     const invGame = createGame({
+      mode: 'free_play',
       explicitOverrides: { maxHealth: 1, jumpPower: 800, invincible: true }
     });
     const invRun = playUnifiedRun(invGame, 35);
@@ -78,6 +80,7 @@ describe('Unified Track Progression & Rule-Breaking Verification', () => {
 
   it('clears Zone 04 wide spike chasm and enters Endless Overdrive when movement & invincibility rules are broken', () => {
     const fullBreakGame = createGame({
+      mode: 'free_play',
       explicitOverrides: { jumpPower: 800, invincible: true, runSpeed: 900 }
     });
     const run = playUnifiedRun(fullBreakGame, 16);
