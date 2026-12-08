@@ -12,6 +12,9 @@ import {
   WARP_SPRITE,
   CRESCENT_MOON,
   PIXEL_EARTH,
+  CACTUS_SMALL_SPRITE,
+  CACTUS_TALL_SPRITE,
+  CACTUS_CLUSTER_SPRITE,
   drawSpriteMatrix
 } from './sprites.js';
 
@@ -54,22 +57,42 @@ export function createRenderer(canvas) {
     ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
   }
 
+  function hash01(n) {
+    const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+    return s - Math.floor(s);
+  }
+
   function drawParallaxBand(profile, scrollX, segmentW, baseY, fillColor, rimColor) {
     const totalW = profile.length * segmentW;
     const offset = ((scrollX % totalW) + totalW) % totalW;
 
     for (let rep = -1; rep <= 1; rep++) {
       const startX = -offset + rep * totalW;
+      if (startX + totalW < -20 || startX > LOGICAL_WIDTH + 20) continue;
+
+      ctx.beginPath();
+      ctx.moveTo(startX, baseY);
       for (let i = 0; i < profile.length; i++) {
-        const x = startX + i * segmentW;
-        if (x + segmentW < -10 || x > LOGICAL_WIDTH + 10) continue;
-        const h = profile[i];
-        ctx.fillStyle = fillColor;
-        ctx.fillRect(Math.round(x), baseY - h, segmentW + 1, h);
-        if (rimColor) {
-          ctx.fillStyle = rimColor;
-          ctx.fillRect(Math.round(x), baseY - h, segmentW + 1, 2);
+        ctx.lineTo(startX + i * segmentW, baseY - profile[i]);
+      }
+      ctx.lineTo(startX + profile.length * segmentW, baseY - profile[0]);
+      ctx.lineTo(startX + profile.length * segmentW, baseY);
+      ctx.closePath();
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+
+      if (rimColor) {
+        ctx.beginPath();
+        for (let i = 0; i < profile.length; i++) {
+          const px = startX + i * segmentW;
+          const py = baseY - profile[i];
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
         }
+        ctx.lineTo(startX + profile.length * segmentW, baseY - profile[0]);
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
       }
     }
   }
@@ -119,14 +142,15 @@ export function createRenderer(canvas) {
       ctx.stroke();
     }
 
-    // Stars with gentle twinkle
-    const starAlphaBase = isMoon ? 0.65 : 0.18 + nightFactor * 0.48;
-    for (let i = 0; i < 36; i++) {
-      const sx = ((i * 197 - dino.x * 0.03) % LOGICAL_WIDTH + LOGICAL_WIDTH) % LOGICAL_WIDTH;
-      const sy = 18 + ((i * 73) % 175);
-      const twinkle = reducedMotion ? 1 : 0.6 + 0.4 * Math.sin(simTime * 2.5 + i);
+    // Natural hash-scattered stars with gentle twinkle (eliminates diagonal line artifacts)
+    const starAlphaBase = isMoon ? 0.68 : 0.18 + nightFactor * 0.48;
+    for (let i = 0; i < 42; i++) {
+      const baseX = hash01(i + 1) * LOGICAL_WIDTH;
+      const sx = ((baseX - dino.x * 0.03) % LOGICAL_WIDTH + LOGICAL_WIDTH) % LOGICAL_WIDTH;
+      const sy = 16 + Math.floor(hash01(i + 101) * 180);
+      const twinkle = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(simTime * 2.2 + i * 1.7);
       ctx.fillStyle = `rgba(230, 237, 245, ${(starAlphaBase * twinkle).toFixed(2)})`;
-      const size = i % 5 === 0 ? 3 : 2;
+      const size = i % 6 === 0 ? 3 : 2;
       ctx.fillRect(Math.round(sx), sy, size, size);
     }
 
@@ -295,29 +319,14 @@ export function createRenderer(canvas) {
   }
 
   function drawCactus(sx, sy, w, h) {
-    const trunkW = Math.max(8, Math.round(w * 0.34));
-    const trunkX = sx + Math.round((w - trunkW) * 0.5);
-    // Main trunk + rounded cap
-    drawPixelRect(trunkX + 2, sy, trunkW - 4, 3, '#8A9BAE');
-    drawPixelRect(trunkX, sy + 3, trunkW, h - 3, '#6D7F94');
-    // Left highlight edge
-    drawPixelRect(trunkX + 2, sy + 4, 3, h - 6, '#A3E635');
-    // Side arms
-    if (w >= 30) {
-      drawPixelRect(sx, sy + 10, Math.round(w * 0.28), 14, '#6D7F94');
-      drawPixelRect(sx + 2, sy + 10, 3, 12, '#A3E635');
-      drawPixelRect(sx + Math.round(w * 0.25), sy + 18, 6, 6, '#6D7F94');
+    let matrix = CACTUS_SMALL_SPRITE;
+    if (w >= 36) matrix = CACTUS_CLUSTER_SPRITE;
+    else if (h >= 46) matrix = CACTUS_TALL_SPRITE;
 
-      drawPixelRect(sx + Math.round(w * 0.72), sy + 6, Math.round(w * 0.28), 16, '#6D7F94');
-      drawPixelRect(sx + Math.round(w * 0.72) + 2, sy + 6, 3, 14, '#A3E635');
-      drawPixelRect(sx + Math.round(w * 0.62), sy + 16, 6, 6, '#6D7F94');
-    } else {
-      drawPixelRect(sx, sy + 12, 6, 10, '#6D7F94');
-      drawPixelRect(sx + w - 6, sy + 8, 6, 12, '#6D7F94');
-    }
-    // Pixel spine dots
-    drawPixelRect(trunkX - 2, sy + 12, 2, 2, '#E6EDF5');
-    drawPixelRect(trunkX + trunkW, sy + 22, 2, 2, '#E6EDF5');
+    drawSpriteMatrix(ctx, matrix, sx, sy, 2, {
+      '1': '#A3E635',
+      '2': '#6D7F94'
+    });
   }
 
   function drawObstacles(state) {

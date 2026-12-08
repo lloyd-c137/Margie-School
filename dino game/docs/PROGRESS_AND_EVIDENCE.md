@@ -4,18 +4,18 @@
 
 ## Milestone Status
 
-- **M1 — Core Game Engine**: Complete. Fixed-timestep (`1/60 s`) kinematics, swept anti-tunneling collision, deterministic RNG, keyboard input with blur pause.
+- **M1 — Core Game Engine**: Complete. Fixed-timestep (`1/60 s`) kinematics, swept anti-tunneling collision, deterministic RNG (`Mulberry32`), keyboard input with blur pause.
 - **M2 — Game Systems**: Complete. Health/post-hit immunity/shield/invincibility, Coin/Health/Shield/Time Warp items, ranged combat with cooldown & kill rewards, Desert (day/night) & Moon (`1/6x` gravity) worlds.
-- **M3 — Game Modes**: Complete. Classic & Enhanced Endless, Mission 00–03, Sandbox with world/profile/seed selection.
-- **M4 — Visual & Gameplay Experience**: Complete. Terminal Arcade `#080D14` / `#A3E635` pixel art renderer, Web Audio 8-bit synth, HUD, overlays, mute/volume/reduced-motion preferences.
-- **M5 — Programmability & Engineering Quality**: Complete. Authoritative `src/rules/*.js`, headless `createGame()` API, versioned `exportSnapshot` / `importSnapshot`, documentation.
-- **M6 — Full Verification**: Complete (see test & build logs below).
+- **M3 — Unified Gameplay**: Complete. Consolidated all mechanics, authored rule-breaking Zones (01–04), and infinite seeded Endless Overdrive into a single continuous mode with Desert/Moon worlds and local high scores.
+- **M4 — Visual & Gameplay Experience**: Complete. Terminal Arcade (`#080D14` / `#A3E635`) pixel-matrix sprite library, continuous 3-layer parallax silhouettes, hash-scattered stars, squash & stretch, floating text, screen shake, Web Audio 8-bit synth, and mute/volume/reduced-motion preferences.
+- **M5 — Programmability & Engineering Quality**: Complete. Authoritative `src/rules/*.js`, headless `createGame()` API, versioned `exportSnapshot` / `importSnapshot`, README & guides.
+- **M6 — Full Verification**: Complete (`5` unit test files, `19/19` tests passed; `vite build` succeeded; Playwright Chromium E2E `1/1` passed with 0 console/page errors).
 
 ## Tuning Notes & Practical Decisions
 
 - **Exact Constant-Acceleration Kinematics**: `stepDinoPhysics` uses `y += vy * dt + 0.5 * ay * dt^2` so discrete 60 Hz simulation matches the analytical jump height formula (`540^2 / (2 * 1800) = 81.0 px`).
-- **Mission 00 & Mission 03 Spacing**: Adjusted `m0-p2` spawn to `x = 2880` to give fair recovery space after `m0-c3` (`x = 2150`), and set Mission 03 wide spike field to `380 px` (`x = 2800..3180`) so default `320 px/s` cannot cross while `runSpeed: 900` clears cleanly.
-- **Standalone Location**: Placed in `dino game/` per explicit user directory instruction (in place of `apps/break-the-rules/`).
+- **Single Unified Mode**: Consolidated Classic, Enhanced, Missions, and Sandbox into one continuous run (`Zone 01–04` -> `Endless Overdrive`) per user direction.
+- **Standalone Location**: Placed in `dino game/` per explicit user directory instruction.
 
 ## Known Limitations
 

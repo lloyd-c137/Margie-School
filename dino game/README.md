@@ -15,7 +15,7 @@ Open the local URL printed by Vite (default `http://localhost:5173`) in a deskto
 ## Build & Test Commands
 
 ```bash
-# Unit & deterministic mission tests (Vitest)
+# Unit & deterministic progression tests (Vitest)
 npm test
 
 # Production build
@@ -34,20 +34,21 @@ npm run test:e2e
 | --- | --- |
 | `Space` / `ArrowUp` | Start run / Jump / Retry |
 | `ArrowDown` / `S` | Duck (on ground) / Fast Fall (in air) |
-| `X` | Fire ranged attack (Enhanced Endless & Enhanced Sandbox) |
+| `X` | Fire ranged attack |
 | `Escape` | Pause / Resume (also auto-pauses on window blur) |
 | `R` | Restart current run |
 
-## Game Modes
+## Unified Gameplay
 
-- **Classic Endless**: Single HP, cacti & variable-altitude pterodactyls, progressive speed ramp, local high score per world.
-- **Enhanced Endless**: 3 HP with post-hit immunity, spikes & jumpable walls, collectibles (Coin, Health, Shield, Time Warp), ranged combat (`X`) against flying drones.
-- **Mission (00–03)**:
-  - `M00 · The Beginning`: Solvable introductory track under default rules.
-  - `M01 · Impossible Jump`: `115 px` wall at `x=4200` (default peak jump is `81 px`).
-  - `M02 · No Way Out`: Forced-damage `150 px` barrier at `x=2400`.
-  - `M03 · One More Jump`: `380 px` wide spike chasm at `x=2800` beyond default jump range.
-- **Sandbox**: Free play with selectable World (`DESERT` / `MOON`), rule profile (`Classic` / `Enhanced`), and deterministic random seed.
+All mechanics are integrated into **one unified, continuous run** across both **DESERT** (day/night cycle) and **MOON** (`1/6x` low gravity) worlds with deterministic seed support:
+
+- **Full Core Systems**: `3 HP` with post-hit immunity, collectibles (**Coin**, **Health**, **Shield**, **Time Warp**), ranged combat (`X`) against flying drones, cacti, variable-altitude pterodactyls, spikes, and cyber-barriers.
+- **Continuous Zones**:
+  - `ZONE 01 · THE BEGINNING` (`0–360m`): Solvable warm-up with pickups and flying drones.
+  - `ZONE 02 · IMPOSSIBLE JUMP` (`360–580m`): `115 px` wall at `x=4200` (default peak jump is `81 px`).
+  - `ZONE 03 · NO WAY OUT` (`580–800m`): Fatal `150 px` barrier at `x=6400`.
+  - `ZONE 04 · ONE MORE JUMP` (`800–1080m`): `380 px` wide spike chasm at `x=8800` beyond default jump range.
+  - `ZONE ∞ · ENDLESS OVERDRIVE` (`1080m+`): Infinite seeded procedural Endless with accelerating speed.
 
 ## Modifying Real Source Rules
 
