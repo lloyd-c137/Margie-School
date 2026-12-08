@@ -107,68 +107,62 @@ export function createRenderer(canvas) {
       nightFactor = 0.5 + 0.5 * Math.cos(phase * Math.PI * 2);
     }
 
-    // Sky gradient with subtle horizon atmosphere
+    // Sky gradient with warm paper-ink daylight & charcoal dusk cycle
     const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
     if (isMoon) {
-      skyGrad.addColorStop(0, '#04070E');
-      skyGrad.addColorStop(0.75, '#070E1C');
-      skyGrad.addColorStop(1, '#0E1C33');
+      skyGrad.addColorStop(0, '#1B2029');
+      skyGrad.addColorStop(0.75, '#232934');
+      skyGrad.addColorStop(1, '#2D3544');
     } else {
-      const topR = Math.round(7 + (1 - nightFactor) * 9);
-      const topG = Math.round(11 + (1 - nightFactor) * 16);
-      const topB = Math.round(18 + (1 - nightFactor) * 26);
-      const horR = Math.round(14 + (1 - nightFactor) * 16);
-      const horG = Math.round(24 + (1 - nightFactor) * 24);
-      const horB = Math.round(38 + (1 - nightFactor) * 34);
+      // Smooth blend between warm paper day (nightFactor=0) and warm charcoal dusk (nightFactor=1)
+      // At worldTime=0, cos(0)=1 -> nightFactor=1 in original formula, so invert phase for bright day opening!
+      const dusk = rules.dayNightCycle ? 1 - nightFactor : 0;
+      const topR = Math.round(250 - dusk * 214);
+      const topG = Math.round(247 - dusk * 213);
+      const topB = Math.round(240 - dusk * 209);
+      const horR = Math.round(241 - dusk * 193);
+      const horG = Math.round(235 - dusk * 190);
+      const horB = Math.round(221 - dusk * 181);
       skyGrad.addColorStop(0, `rgb(${topR}, ${topG}, ${topB})`);
-      skyGrad.addColorStop(0.72, `rgb(${topR + 3}, ${topG + 5}, ${topB + 8})`);
       skyGrad.addColorStop(1, `rgb(${horR}, ${horG}, ${horB})`);
     }
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, GROUND_Y);
 
-    // Sub-ground deep void
-    ctx.fillStyle = isMoon ? '#050912' : '#060A10';
+    // Sub-ground fill
+    const isDusk = !isMoon && rules.dayNightCycle && (1 - nightFactor) > 0.55;
+    ctx.fillStyle = isMoon ? '#161A22' : (isDusk ? '#1E1C19' : '#ECE4D3');
     ctx.fillRect(0, GROUND_Y, LOGICAL_WIDTH, LOGICAL_HEIGHT - GROUND_Y);
 
-    // Subtle terminal grid
-    ctx.strokeStyle = isMoon ? 'rgba(117, 185, 242, 0.04)' : 'rgba(163, 230, 53, 0.03)';
-    ctx.lineWidth = 1;
-    const gridOffset = -(dino.x * 0.25) % 64;
-    for (let gx = gridOffset; gx < LOGICAL_WIDTH; gx += 64) {
-      ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, GROUND_Y);
-      ctx.stroke();
-    }
-
-    // Natural hash-scattered stars with gentle twinkle (eliminates diagonal line artifacts)
-    const starAlphaBase = isMoon ? 0.68 : 0.18 + nightFactor * 0.48;
-    for (let i = 0; i < 42; i++) {
-      const baseX = hash01(i + 1) * LOGICAL_WIDTH;
-      const sx = ((baseX - dino.x * 0.03) % LOGICAL_WIDTH + LOGICAL_WIDTH) % LOGICAL_WIDTH;
-      const sy = 16 + Math.floor(hash01(i + 101) * 180);
-      const twinkle = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(simTime * 2.2 + i * 1.7);
-      ctx.fillStyle = `rgba(230, 237, 245, ${(starAlphaBase * twinkle).toFixed(2)})`;
-      const size = i % 6 === 0 ? 3 : 2;
-      ctx.fillRect(Math.round(sx), sy, size, size);
+    // Subtle stars (only visible on Moon or dusk)
+    const starAlphaBase = isMoon ? 0.62 : (rules.dayNightCycle ? Math.max(0, (1 - nightFactor) - 0.35) * 0.85 : 0);
+    if (starAlphaBase > 0.02) {
+      for (let i = 0; i < 42; i++) {
+        const baseX = hash01(i + 1) * LOGICAL_WIDTH;
+        const sx = ((baseX - dino.x * 0.03) % LOGICAL_WIDTH + LOGICAL_WIDTH) % LOGICAL_WIDTH;
+        const sy = 16 + Math.floor(hash01(i + 101) * 180);
+        const twinkle = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(simTime * 2.2 + i * 1.7);
+        ctx.fillStyle = `rgba(246, 243, 236, ${(starAlphaBase * twinkle).toFixed(2)})`;
+        const size = i % 6 === 0 ? 3 : 2;
+        ctx.fillRect(Math.round(sx), sy, size, size);
+      }
     }
 
     // True pixel-matrix celestial body
     if (isMoon) {
       drawSpriteMatrix(ctx, PIXEL_EARTH, 760, 44, 4, {
-        'C': '#2563EB',
-        '1': '#A3E635',
-        '2': '#75B9F2'
+        'C': '#3B82F6',
+        '1': '#4ADE80',
+        '2': '#93C5FD'
       });
     } else {
-      const cy = 42 + (1 - nightFactor) * 16;
-      if (nightFactor > 0.42) {
-        drawSpriteMatrix(ctx, CRESCENT_MOON, 770, cy, 3, { 'W': '#E6EDF5' });
+      const dusk = rules.dayNightCycle ? 1 - nightFactor : 0;
+      const cy = 40 + dusk * 16;
+      if (dusk > 0.55) {
+        drawSpriteMatrix(ctx, CRESCENT_MOON, 770, cy, 3, { 'W': '#F6F3EC' });
       } else {
-        // Pixel sun with soft outer halo
-        drawPixelRect(772, cy + 4, 24, 24, 'rgba(245, 204, 98, 0.18)');
-        drawPixelRect(776, cy + 8, 16, 16, '#F5CC62');
+        drawPixelRect(772, cy + 4, 24, 24, 'rgba(217, 78, 40, 0.14)');
+        drawPixelRect(776, cy + 8, 16, 16, '#D94E28');
       }
     }
 
@@ -178,8 +172,8 @@ export function createRenderer(canvas) {
       dino.x * 0.08,
       36,
       GROUND_Y,
-      isMoon ? '#0B1322' : '#0D1521',
-      isMoon ? 'rgba(117, 185, 242, 0.12)' : 'rgba(138, 155, 174, 0.10)'
+      isMoon ? '#232936' : (isDusk ? '#2A2723' : '#E5DEC9'),
+      isMoon ? 'rgba(148, 163, 184, 0.22)' : (isDusk ? 'rgba(220, 212, 196, 0.14)' : 'rgba(110, 104, 92, 0.18)')
     );
 
     // Layer 2: Mid dunes / lunar rims (0.22x parallax)
@@ -188,17 +182,17 @@ export function createRenderer(canvas) {
       dino.x * 0.22,
       28,
       GROUND_Y,
-      isMoon ? '#101C30' : '#121D2D',
-      isMoon ? 'rgba(117, 185, 242, 0.20)' : 'rgba(163, 230, 53, 0.08)'
+      isMoon ? '#2D3546' : (isDusk ? '#332F2A' : '#DDD4BE'),
+      isMoon ? 'rgba(148, 163, 184, 0.30)' : (isDusk ? 'rgba(220, 212, 196, 0.20)' : 'rgba(110, 104, 92, 0.24)')
     );
 
     // Ground horizon & textured sub-soil
-    const terrainColor = isMoon ? '#75B9F2' : '#8A9BAE';
+    const terrainColor = isMoon ? '#94A3B8' : (isDusk ? '#A89F8E' : '#1C1B18');
     drawPixelRect(0, GROUND_Y, LOGICAL_WIDTH, 2, terrainColor);
-    drawPixelRect(0, GROUND_Y + 2, LOGICAL_WIDTH, 6, isMoon ? 'rgba(117, 185, 242, 0.08)' : 'rgba(138, 155, 174, 0.08)');
+    drawPixelRect(0, GROUND_Y + 2, LOGICAL_WIDTH, 6, isMoon ? 'rgba(148, 163, 184, 0.12)' : 'rgba(28, 27, 24, 0.05)');
 
     // Varied ground pebbles & lunar craters (1.0x)
-    const pebbleColor = isMoon ? 'rgba(117, 185, 242, 0.30)' : 'rgba(138, 155, 174, 0.34)';
+    const pebbleColor = isMoon ? 'rgba(148, 163, 184, 0.35)' : (isDusk ? 'rgba(220, 212, 196, 0.28)' : 'rgba(28, 27, 24, 0.22)');
     const groundScroll = -(dino.x) % 180;
     for (let gx = groundScroll - 180; gx < LOGICAL_WIDTH + 180; gx += 180) {
       drawPixelRect(gx + 16, GROUND_Y + 10, 14, 2, pebbleColor);
@@ -219,9 +213,9 @@ export function createRenderer(canvas) {
       if (ex > 0 && sx < LOGICAL_WIDTH) {
         const left = Math.max(0, sx);
         const right = Math.min(LOGICAL_WIDTH, ex);
-        ctx.fillStyle = 'rgba(163, 230, 53, 0.08)';
+        ctx.fillStyle = 'rgba(42, 123, 76, 0.12)';
         ctx.fillRect(Math.round(left), GROUND_Y - 12, Math.round(right - left), 12);
-        drawPixelRect(left, GROUND_Y, right - left, 2, '#A3E635');
+        drawPixelRect(left, GROUND_Y, right - left, 2, '#2A7B4C');
       }
     }
 
@@ -230,10 +224,10 @@ export function createRenderer(canvas) {
       const sx = toScreenX(hf.startX, dino.x);
       if (sx < LOGICAL_WIDTH) {
         const left = Math.max(0, sx);
-        const pulse = 0.05 + 0.06 * Math.abs(Math.sin(state.simTime * 3));
-        ctx.fillStyle = `rgba(232, 93, 104, ${pulse.toFixed(2)})`;
+        const pulse = 0.08 + 0.07 * Math.abs(Math.sin(state.simTime * 3));
+        ctx.fillStyle = `rgba(217, 78, 40, ${pulse.toFixed(2)})`;
         ctx.fillRect(Math.round(left), GROUND_Y - 14, LOGICAL_WIDTH - Math.round(left), 14);
-        drawPixelRect(left, GROUND_Y, LOGICAL_WIDTH - left, 2, '#E85D68');
+        drawPixelRect(left, GROUND_Y, LOGICAL_WIDTH - left, 2, '#D94E28');
       }
     }
 
@@ -262,12 +256,14 @@ export function createRenderer(canvas) {
       };
     }
     if (state.dino.hurtFlashTimer > 0) {
-      return { '1': '#FCA5A5', '2': '#E85D68', 'E': '#080D14', 'W': '#FFFFFF' };
+      return { '1': '#E85D68', '2': '#C93B3B', 'E': '#1C1B18', 'W': '#FFFDF8' };
     }
     if (state.rules.invincible) {
-      return { '1': '#75B9F2', '2': '#2563EB', 'E': '#080D14', 'W': '#FFFFFF' };
+      return { '1': '#3B82F6', '2': '#1D4ED8', 'E': '#1C1B18', 'W': '#FFFDF8' };
     }
-    return { '1': '#A3E635', '2': '#65A30D', 'E': '#080D14', 'W': '#E6EDF5' };
+    return state.rules.worldId === 'moon'
+      ? { '1': '#A3E635', '2': '#65A30D', 'E': '#1C1B18', 'W': '#FFFDF8' }
+      : { '1': '#2E3A32', '2': '#1C1B18', 'E': '#FFFDF8', 'W': '#FAF7F0' };
   }
 
   function drawDino(state, { reducedMotion }) {
@@ -363,8 +359,8 @@ export function createRenderer(canvas) {
     else if (h >= 46) matrix = CACTUS_TALL_SPRITE;
 
     drawSpriteMatrix(ctx, matrix, sx, sy, 2, {
-      '1': '#A3E635',
-      '2': '#6D7F94'
+      '1': '#2A7B4C',
+      '2': '#1E5B37'
     });
   }
 
@@ -381,41 +377,41 @@ export function createRenderer(canvas) {
       } else if (obs.type === 'pterodactyl') {
         const frame = Math.floor(obs.animTime * 10) % PTERO_FRAMES.length;
         drawSpriteMatrix(ctx, PTERO_FRAMES[frame], sx, sy, 2, {
-          '1': '#CBD5E1',
-          '2': '#64748B',
-          'R': '#E85D68'
+          '1': '#3F3D37',
+          '2': '#6E685C',
+          'R': '#D94E28'
         });
       } else if (obs.type === 'spikes') {
         const teeth = Math.max(3, Math.floor(obs.width / 12));
         const toothW = obs.width / teeth;
         for (let i = 0; i < teeth; i++) {
           const tx = sx + i * toothW;
-          drawPixelRect(tx + 1, sy + obs.height * 0.5, toothW - 2, obs.height * 0.5, '#475569');
-          drawPixelRect(tx + toothW * 0.25, sy + obs.height * 0.2, toothW * 0.5, obs.height * 0.35, '#8A9BAE');
-          drawPixelRect(tx + toothW * 0.36, sy, Math.max(3, toothW * 0.28), obs.height * 0.3, '#E85D68');
+          drawPixelRect(tx + 1, sy + obs.height * 0.5, toothW - 2, obs.height * 0.5, '#3F3D37');
+          drawPixelRect(tx + toothW * 0.25, sy + obs.height * 0.2, toothW * 0.5, obs.height * 0.35, '#6E685C');
+          drawPixelRect(tx + toothW * 0.36, sy, Math.max(3, toothW * 0.28), obs.height * 0.3, '#D94E28');
         }
       } else if (obs.type === 'wall') {
-        // Industrial cyber-barrier with bevels & glowing emitter
-        drawPixelRect(sx, sy, obs.width, obs.height, '#131C28');
-        drawPixelRect(sx + 2, sy + 2, 4, obs.height - 4, '#253344');
-        ctx.strokeStyle = '#E85D68';
+        // Architectural monolith barrier with terracotta hazard bands
+        drawPixelRect(sx, sy, obs.width, obs.height, '#262420');
+        drawPixelRect(sx + 2, sy + 2, 4, obs.height - 4, '#3D3A34');
+        ctx.strokeStyle = '#D94E28';
         ctx.lineWidth = 2;
         ctx.strokeRect(sx + 1, sy + 1, obs.width - 2, obs.height - 2);
 
-        const glow = 0.55 + 0.35 * Math.sin(simTime * 5);
-        ctx.fillStyle = `rgba(232, 93, 104, ${glow.toFixed(2)})`;
+        const glow = 0.65 + 0.30 * Math.sin(simTime * 5);
+        ctx.fillStyle = `rgba(217, 78, 40, ${glow.toFixed(2)})`;
         ctx.fillRect(Math.round(sx + 4), Math.round(sy + 2), obs.width - 8, 4);
 
         for (let wy = sy + 14; wy < sy + obs.height - 10; wy += 18) {
-          drawPixelRect(sx + 6, wy, obs.width - 12, 5, '#E85D68');
+          drawPixelRect(sx + 6, wy, obs.width - 12, 5, '#D94E28');
         }
 
         // Crisp height tag
-        drawPixelRect(sx + obs.width * 0.5 - 22, sy - 20, 44, 15, '#131C28');
-        ctx.strokeStyle = '#E85D68';
+        drawPixelRect(sx + obs.width * 0.5 - 22, sy - 20, 44, 15, '#1C1B18');
+        ctx.strokeStyle = '#D94E28';
         ctx.lineWidth = 1;
         ctx.strokeRect(sx + obs.width * 0.5 - 22, sy - 20, 44, 15);
-        ctx.fillStyle = '#E6EDF5';
+        ctx.fillStyle = '#FFFDF8';
         ctx.font = 'bold 10px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`${obs.height}px`, sx + obs.width * 0.5, sy - 9);
