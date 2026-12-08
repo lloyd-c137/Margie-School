@@ -1,0 +1,20 @@
+{
+  "name": "break-the-rules-dino",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Break the Rules — Dino Game V0.1 for Margie School",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "vite": "^6.2.0",
+    "vitest": "^3.1.0"
+  }
+}
