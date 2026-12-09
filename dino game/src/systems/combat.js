@@ -17,12 +17,13 @@ export function tryFireProjectile(combat, dino, rules) {
     return null;
   }
 
+  const sizeMult = rules.projectileSize || 1;
   const proj = {
     id: combat.nextProjectileId++,
     x: dino.x + dino.width,
     y: dino.y + Math.max(10, dino.height * 0.65),
-    width: rules.projectileWidth,
-    height: rules.projectileHeight,
+    width: rules.projectileWidth * sizeMult,
+    height: rules.projectileHeight * sizeMult,
     vx: dino.speed + rules.projectileSpeed,
     lifetime: rules.projectileLifetime,
     damage: rules.attackDamage,

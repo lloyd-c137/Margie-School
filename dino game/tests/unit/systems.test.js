@@ -71,7 +71,7 @@ describe('Game Systems: Health, Power-ups, Combat & Score', () => {
   });
 
   it('enforces combat cooldown, projectile damage, enemy death, and single kill reward', () => {
-    const rules = resolveRules({ profile: 'enhanced' });
+    const rules = resolveRules({ stagePreset: { combatEnabled: true } });
     const dino = createDino(rules);
     const combat = createCombatState();
     const enemy = createEnemy({ id: 'e1', x: 120, y: 20, hp: 10 });

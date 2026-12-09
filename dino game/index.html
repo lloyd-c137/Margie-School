@@ -3,32 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BREAK THE RULES — Dino Game V0.1</title>
+  <title>BREAK THE RULES — Campaign &amp; AI V0.1</title>
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
   <div class="app">
     <header class="header">
       <div class="title-wrap">
+        <span class="htb-cube" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2L21 7V17L12 22L3 17V7L12 2Z" stroke="#9FEF00" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M12 22V12M12 12L21 7M12 12L3 7" stroke="#9FEF00" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+        </span>
         <h1 class="game-title">BREAK THE RULES</h1>
-        <span class="game-version">V0.1 · TERMINAL ARCADE</span>
+        <span class="game-version">CAMPAIGN V0.1</span>
       </div>
       <div class="controls-legend" aria-label="Keyboard Controls">
-        <span><kbd>SPACE</kbd> / <kbd>↑</kbd> JUMP</span>
-        <span><kbd>↓</kbd> / <kbd>S</kbd> DUCK · FAST FALL</span>
-        <span><kbd>X</kbd> ATTACK</span>
-        <span><kbd>ESC</kbd> PAUSE</span>
-        <span><kbd>R</kbd> RESTART</span>
+        <span><kbd>SPACE</kbd> Jump</span>
+        <span><kbd>↓</kbd> Duck</span>
+        <span><kbd>SHIFT</kbd> Dash</span>
+        <span><kbd>X</kbd> Attack</span>
+        <span><kbd>ESC</kbd> Pause</span>
+        <span><kbd>R</kbd> Restart</span>
       </div>
     </header>
 
-    <nav id="menu" aria-label="Mode and Settings"></nav>
-    <section id="hud" class="hud" aria-label="Game Status"></section>
+    <nav id="menu" aria-label="Stage and Mode Controls"></nav>
 
-    <main class="viewport">
-      <canvas id="game-canvas" tabindex="0" aria-label="Break the Rules Game Canvas"></canvas>
-      <div id="overlay" class="overlay" hidden></div>
-    </main>
+    <div class="workspace" id="workspace">
+      <div class="game-pane">
+        <section id="hud" class="hud" aria-label="Game Status"></section>
+        <main class="viewport">
+          <canvas id="game-canvas" tabindex="0" aria-label="Break the Rules Game Canvas"></canvas>
+          <div id="overlay" class="overlay" hidden></div>
+        </main>
+      </div>
+
+      <aside id="margie-panel" class="margie-panel" aria-label="Margie Rule Assistant" hidden></aside>
+    </div>
   </div>
 
   <script type="module" src="/src/main.js"></script>

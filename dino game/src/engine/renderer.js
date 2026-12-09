@@ -107,49 +107,37 @@ export function createRenderer(canvas) {
       nightFactor = 0.5 + 0.5 * Math.cos(phase * Math.PI * 2);
     }
 
-    // Sky gradient with subtle horizon atmosphere
+    // Sky gradient: authentic Hack The Box midnight navy (#0B121F -> #141D2B -> #1A2332)
     const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
     if (isMoon) {
-      skyGrad.addColorStop(0, '#04070E');
-      skyGrad.addColorStop(0.75, '#070E1C');
-      skyGrad.addColorStop(1, '#0E1C33');
+      skyGrad.addColorStop(0, '#070D17');
+      skyGrad.addColorStop(0.75, '#0D1729');
+      skyGrad.addColorStop(1, '#16243D');
     } else {
-      const topR = Math.round(7 + (1 - nightFactor) * 9);
-      const topG = Math.round(11 + (1 - nightFactor) * 16);
-      const topB = Math.round(18 + (1 - nightFactor) * 26);
-      const horR = Math.round(14 + (1 - nightFactor) * 16);
-      const horG = Math.round(24 + (1 - nightFactor) * 24);
-      const horB = Math.round(38 + (1 - nightFactor) * 34);
+      const topR = Math.round(11 + (1 - nightFactor) * 7);
+      const topG = Math.round(18 + (1 - nightFactor) * 12);
+      const topB = Math.round(31 + (1 - nightFactor) * 20);
+      const horR = Math.round(20 + (1 - nightFactor) * 12);
+      const horG = Math.round(29 + (1 - nightFactor) * 18);
+      const horB = Math.round(43 + (1 - nightFactor) * 24);
       skyGrad.addColorStop(0, `rgb(${topR}, ${topG}, ${topB})`);
-      skyGrad.addColorStop(0.72, `rgb(${topR + 3}, ${topG + 5}, ${topB + 8})`);
       skyGrad.addColorStop(1, `rgb(${horR}, ${horG}, ${horB})`);
     }
     ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, GROUND_Y);
 
-    // Sub-ground deep void
-    ctx.fillStyle = isMoon ? '#050912' : '#060A10';
+    // Sub-ground deep navy
+    ctx.fillStyle = isMoon ? '#080E19' : '#0A101B';
     ctx.fillRect(0, GROUND_Y, LOGICAL_WIDTH, LOGICAL_HEIGHT - GROUND_Y);
 
-    // Subtle terminal grid
-    ctx.strokeStyle = isMoon ? 'rgba(117, 185, 242, 0.04)' : 'rgba(163, 230, 53, 0.03)';
-    ctx.lineWidth = 1;
-    const gridOffset = -(dino.x * 0.25) % 64;
-    for (let gx = gridOffset; gx < LOGICAL_WIDTH; gx += 64) {
-      ctx.beginPath();
-      ctx.moveTo(gx, 0);
-      ctx.lineTo(gx, GROUND_Y);
-      ctx.stroke();
-    }
-
-    // Natural hash-scattered stars with gentle twinkle (eliminates diagonal line artifacts)
-    const starAlphaBase = isMoon ? 0.68 : 0.18 + nightFactor * 0.48;
+    // Natural hash-scattered stars with gentle twinkle
+    const starAlphaBase = isMoon ? 0.65 : 0.16 + nightFactor * 0.45;
     for (let i = 0; i < 42; i++) {
       const baseX = hash01(i + 1) * LOGICAL_WIDTH;
       const sx = ((baseX - dino.x * 0.03) % LOGICAL_WIDTH + LOGICAL_WIDTH) % LOGICAL_WIDTH;
       const sy = 16 + Math.floor(hash01(i + 101) * 180);
       const twinkle = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(simTime * 2.2 + i * 1.7);
-      ctx.fillStyle = `rgba(230, 237, 245, ${(starAlphaBase * twinkle).toFixed(2)})`;
+      ctx.fillStyle = `rgba(164, 177, 205, ${(starAlphaBase * twinkle).toFixed(2)})`;
       const size = i % 6 === 0 ? 3 : 2;
       ctx.fillRect(Math.round(sx), sy, size, size);
     }
@@ -158,17 +146,16 @@ export function createRenderer(canvas) {
     if (isMoon) {
       drawSpriteMatrix(ctx, PIXEL_EARTH, 760, 44, 4, {
         'C': '#2563EB',
-        '1': '#A3E635',
-        '2': '#75B9F2'
+        '1': '#9FEF00',
+        '2': '#5CB8FF'
       });
     } else {
       const cy = 42 + (1 - nightFactor) * 16;
       if (nightFactor > 0.42) {
-        drawSpriteMatrix(ctx, CRESCENT_MOON, 770, cy, 3, { 'W': '#E6EDF5' });
+        drawSpriteMatrix(ctx, CRESCENT_MOON, 770, cy, 3, { 'W': '#E2E8F0' });
       } else {
-        // Pixel sun with soft outer halo
-        drawPixelRect(772, cy + 4, 24, 24, 'rgba(245, 204, 98, 0.18)');
-        drawPixelRect(776, cy + 8, 16, 16, '#F5CC62');
+        drawPixelRect(772, cy + 4, 24, 24, 'rgba(255, 175, 0, 0.16)');
+        drawPixelRect(776, cy + 8, 16, 16, '#FFAF00');
       }
     }
 
@@ -178,8 +165,8 @@ export function createRenderer(canvas) {
       dino.x * 0.08,
       36,
       GROUND_Y,
-      isMoon ? '#0B1322' : '#0D1521',
-      isMoon ? 'rgba(117, 185, 242, 0.12)' : 'rgba(138, 155, 174, 0.10)'
+      isMoon ? '#0F182A' : '#111927',
+      isMoon ? 'rgba(92, 184, 255, 0.16)' : 'rgba(164, 177, 205, 0.12)'
     );
 
     // Layer 2: Mid dunes / lunar rims (0.22x parallax)
@@ -188,17 +175,17 @@ export function createRenderer(canvas) {
       dino.x * 0.22,
       28,
       GROUND_Y,
-      isMoon ? '#101C30' : '#121D2D',
-      isMoon ? 'rgba(117, 185, 242, 0.20)' : 'rgba(163, 230, 53, 0.08)'
+      isMoon ? '#142138' : '#182232',
+      isMoon ? 'rgba(92, 184, 255, 0.22)' : 'rgba(159, 239, 0, 0.10)'
     );
 
     // Ground horizon & textured sub-soil
-    const terrainColor = isMoon ? '#75B9F2' : '#8A9BAE';
+    const terrainColor = isMoon ? '#5CB8FF' : '#A4B1CD';
     drawPixelRect(0, GROUND_Y, LOGICAL_WIDTH, 2, terrainColor);
-    drawPixelRect(0, GROUND_Y + 2, LOGICAL_WIDTH, 6, isMoon ? 'rgba(117, 185, 242, 0.08)' : 'rgba(138, 155, 174, 0.08)');
+    drawPixelRect(0, GROUND_Y + 2, LOGICAL_WIDTH, 6, isMoon ? 'rgba(92, 184, 255, 0.08)' : 'rgba(164, 177, 205, 0.08)');
 
     // Varied ground pebbles & lunar craters (1.0x)
-    const pebbleColor = isMoon ? 'rgba(117, 185, 242, 0.30)' : 'rgba(138, 155, 174, 0.34)';
+    const pebbleColor = isMoon ? 'rgba(92, 184, 255, 0.30)' : 'rgba(164, 177, 205, 0.32)';
     const groundScroll = -(dino.x) % 180;
     for (let gx = groundScroll - 180; gx < LOGICAL_WIDTH + 180; gx += 180) {
       drawPixelRect(gx + 16, GROUND_Y + 10, 14, 2, pebbleColor);
@@ -208,6 +195,32 @@ export function createRenderer(canvas) {
       if (isMoon) {
         // Subtle crater ellipse rim
         drawPixelRect(gx + 40, GROUND_Y + 14, 18, 3, 'rgba(117, 185, 242, 0.18)');
+      }
+    }
+
+    // Campaign stage zones (L01 Bonus Zone / L02 Hazard Field)
+    if (state.stage && state.stage.bonusZone) {
+      const bz = state.stage.bonusZone;
+      const sx = toScreenX(bz.startX, dino.x);
+      const ex = toScreenX(bz.endX, dino.x);
+      if (ex > 0 && sx < LOGICAL_WIDTH) {
+        const left = Math.max(0, sx);
+        const right = Math.min(LOGICAL_WIDTH, ex);
+        ctx.fillStyle = 'rgba(159, 239, 0, 0.10)';
+        ctx.fillRect(Math.round(left), GROUND_Y - 12, Math.round(right - left), 12);
+        drawPixelRect(left, GROUND_Y, right - left, 2, '#9FEF00');
+      }
+    }
+
+    if (state.stage && state.stage.hazardField) {
+      const hf = state.stage.hazardField;
+      const sx = toScreenX(hf.startX, dino.x);
+      if (sx < LOGICAL_WIDTH) {
+        const left = Math.max(0, sx);
+        const pulse = 0.07 + 0.07 * Math.abs(Math.sin(state.simTime * 3));
+        ctx.fillStyle = `rgba(255, 62, 62, ${pulse.toFixed(2)})`;
+        ctx.fillRect(Math.round(left), GROUND_Y - 14, LOGICAL_WIDTH - Math.round(left), 14);
+        drawPixelRect(left, GROUND_Y, LOGICAL_WIDTH - left, 2, '#FF3E3E');
       }
     }
 
@@ -236,12 +249,12 @@ export function createRenderer(canvas) {
       };
     }
     if (state.dino.hurtFlashTimer > 0) {
-      return { '1': '#FCA5A5', '2': '#E85D68', 'E': '#080D14', 'W': '#FFFFFF' };
+      return { '1': '#FF7B7B', '2': '#FF3E3E', 'E': '#0B121F', 'W': '#FFFFFF' };
     }
     if (state.rules.invincible) {
-      return { '1': '#75B9F2', '2': '#2563EB', 'E': '#080D14', 'W': '#FFFFFF' };
+      return { '1': '#5CB8FF', '2': '#2563EB', 'E': '#0B121F', 'W': '#FFFFFF' };
     }
-    return { '1': '#A3E635', '2': '#65A30D', 'E': '#080D14', 'W': '#E6EDF5' };
+    return { '1': '#9FEF00', '2': '#6AA300', 'E': '#0B121F', 'W': '#FFFFFF' };
   }
 
   function drawDino(state, { reducedMotion }) {
@@ -289,14 +302,27 @@ export function createRenderer(canvas) {
       }
     }
 
+    const entityScale = state.rules.scale || 1;
     const palette = getDinoPalette(state, false);
     const pivotX = x + dino.width * 0.5;
     const pivotY = y + dino.height;
 
+    // Jetpack flame
+    if (dino.jetpackActive && !reducedMotion) {
+      drawPixelRect(x + 2 * entityScale, y + dino.height - 6 * entityScale, 6 * entityScale, 10 * entityScale, '#F5CC62');
+      drawPixelRect(x + 4 * entityScale, y + dino.height + 2 * entityScale, 4 * entityScale, 6 * entityScale, '#E85D68');
+    }
+
+    // Dash trail
+    if (dino.dashTimer > 0 && !reducedMotion) {
+      const ghostPal = getDinoPalette(state, true);
+      drawSpriteMatrix(ctx, matrix, x - 16 * entityScale, y, 2 * entityScale, ghostPal);
+    }
+
     ctx.save();
     ctx.translate(pivotX, pivotY);
     ctx.scale(scaleX, scaleY);
-    drawSpriteMatrix(ctx, matrix, -dino.width * 0.5, -dino.height, 2, palette);
+    drawSpriteMatrix(ctx, matrix, -dino.width * 0.5, -dino.height, 2 * entityScale, palette);
     ctx.restore();
 
     ctx.globalAlpha = 1;
@@ -324,8 +350,8 @@ export function createRenderer(canvas) {
     else if (h >= 46) matrix = CACTUS_TALL_SPRITE;
 
     drawSpriteMatrix(ctx, matrix, sx, sy, 2, {
-      '1': '#A3E635',
-      '2': '#6D7F94'
+      '1': '#9FEF00',
+      '2': '#6A83A8'
     });
   }
 
@@ -344,39 +370,39 @@ export function createRenderer(canvas) {
         drawSpriteMatrix(ctx, PTERO_FRAMES[frame], sx, sy, 2, {
           '1': '#CBD5E1',
           '2': '#64748B',
-          'R': '#E85D68'
+          'R': '#FF3E3E'
         });
       } else if (obs.type === 'spikes') {
         const teeth = Math.max(3, Math.floor(obs.width / 12));
         const toothW = obs.width / teeth;
         for (let i = 0; i < teeth; i++) {
           const tx = sx + i * toothW;
-          drawPixelRect(tx + 1, sy + obs.height * 0.5, toothW - 2, obs.height * 0.5, '#475569');
-          drawPixelRect(tx + toothW * 0.25, sy + obs.height * 0.2, toothW * 0.5, obs.height * 0.35, '#8A9BAE');
-          drawPixelRect(tx + toothW * 0.36, sy, Math.max(3, toothW * 0.28), obs.height * 0.3, '#E85D68');
+          drawPixelRect(tx + 1, sy + obs.height * 0.5, toothW - 2, obs.height * 0.5, '#314057');
+          drawPixelRect(tx + toothW * 0.25, sy + obs.height * 0.2, toothW * 0.5, obs.height * 0.35, '#A4B1CD');
+          drawPixelRect(tx + toothW * 0.36, sy, Math.max(3, toothW * 0.28), obs.height * 0.3, '#FF3E3E');
         }
       } else if (obs.type === 'wall') {
-        // Industrial cyber-barrier with bevels & glowing emitter
-        drawPixelRect(sx, sy, obs.width, obs.height, '#131C28');
-        drawPixelRect(sx + 2, sy + 2, 4, obs.height - 4, '#253344');
-        ctx.strokeStyle = '#E85D68';
+        // HTB Cyber-Monolith barrier with #FF3E3E emitters
+        drawPixelRect(sx, sy, obs.width, obs.height, '#141D2B');
+        drawPixelRect(sx + 2, sy + 2, 4, obs.height - 4, '#232E40');
+        ctx.strokeStyle = '#FF3E3E';
         ctx.lineWidth = 2;
         ctx.strokeRect(sx + 1, sy + 1, obs.width - 2, obs.height - 2);
 
         const glow = 0.55 + 0.35 * Math.sin(simTime * 5);
-        ctx.fillStyle = `rgba(232, 93, 104, ${glow.toFixed(2)})`;
+        ctx.fillStyle = `rgba(255, 62, 62, ${glow.toFixed(2)})`;
         ctx.fillRect(Math.round(sx + 4), Math.round(sy + 2), obs.width - 8, 4);
 
         for (let wy = sy + 14; wy < sy + obs.height - 10; wy += 18) {
-          drawPixelRect(sx + 6, wy, obs.width - 12, 5, '#E85D68');
+          drawPixelRect(sx + 6, wy, obs.width - 12, 5, '#FF3E3E');
         }
 
         // Crisp height tag
-        drawPixelRect(sx + obs.width * 0.5 - 22, sy - 20, 44, 15, '#131C28');
-        ctx.strokeStyle = '#E85D68';
+        drawPixelRect(sx + obs.width * 0.5 - 22, sy - 20, 44, 15, '#141D2B');
+        ctx.strokeStyle = '#FF3E3E';
         ctx.lineWidth = 1;
         ctx.strokeRect(sx + obs.width * 0.5 - 22, sy - 20, 44, 15);
-        ctx.fillStyle = '#E6EDF5';
+        ctx.fillStyle = '#FFFFFF';
         ctx.font = 'bold 10px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`${obs.height}px`, sx + obs.width * 0.5, sy - 9);
@@ -460,6 +486,20 @@ export function createRenderer(canvas) {
   }
 
   function drawZoneGates(state) {
+    if (state.stage) {
+      if (state.stage.finishX) {
+        const fx = toScreenX(state.stage.finishX, state.dino.x);
+        if (fx >= -80 && fx <= LOGICAL_WIDTH + 80) {
+          drawPixelRect(fx - 2, GROUND_Y - 120, 4, 120, '#75B9F2');
+          ctx.fillStyle = '#75B9F2';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('ROUTE END', fx, GROUND_Y - 128);
+        }
+      }
+      return;
+    }
+
     for (const z of UNIFIED_ZONES) {
       if (z.startX <= 0) continue;
       const gx = toScreenX(z.startX, state.dino.x);

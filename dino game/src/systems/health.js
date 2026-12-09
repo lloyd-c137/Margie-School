@@ -6,7 +6,7 @@ export function createHealthState(rules) {
   return {
     hp: rules.maxHealth,
     maxHp: rules.maxHealth,
-    shieldHits: 0,
+    shieldHits: rules.startingShieldHits || 0,
     immunityTimer: 0,
     dead: false
   };
@@ -25,23 +25,28 @@ export function applyDamage(health, amount, rules) {
   if (rules.invincible) {
     return { damaged: false, reason: 'invincible' };
   }
+  const mult = rules.damageMultiplier !== undefined ? rules.damageMultiplier : 1;
+  const effectiveAmount = amount * mult;
+  if (effectiveAmount <= 0) {
+    return { damaged: false, reason: 'zero_damage_multiplier' };
+  }
   if (health.immunityTimer > 0) {
     return { damaged: false, reason: 'immune' };
   }
   if (health.shieldHits > 0) {
     health.shieldHits -= 1;
-    health.immunityTimer = 0.5; // brief grace period so same obstacle doesn't hit twice
+    health.immunityTimer = 0.5;
     return { damaged: false, shieldBroken: true, reason: 'shield' };
   }
 
-  health.hp = Math.max(0, health.hp - amount);
+  health.hp = Math.max(0, health.hp - effectiveAmount);
   if (health.hp === 0) {
     health.dead = true;
-    return { damaged: true, died: true, hp: 0 };
+    return { damaged: true, died: true, hp: 0, amount: effectiveAmount };
   }
 
   health.immunityTimer = rules.damageImmunityDuration;
-  return { damaged: true, died: false, hp: health.hp };
+  return { damaged: true, died: false, hp: health.hp, amount: effectiveAmount };
 }
 
 export function healHealth(health, amount) {

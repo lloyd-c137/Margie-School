@@ -1,23 +1,32 @@
 # Implementation Progress & Verification Evidence
 
-> Branch: `codex/break-the-rules-dino-v0.1` · Date: 2026-12-08
+> Branch: `codex/break-the-rules-ai-mvp` · Base: `codex/break-the-rules-dino-v0.1` · Date: 2026-12-08
 
 ## Milestone Status
 
-- **M1 — Core Game Engine**: Complete. Fixed-timestep (`1/60 s`) kinematics, swept anti-tunneling collision, deterministic RNG (`Mulberry32`), keyboard input with blur pause.
-- **M2 — Game Systems**: Complete. Health/post-hit immunity/shield/invincibility, Coin/Health/Shield/Time Warp items, ranged combat with cooldown & kill rewards, Desert (day/night) & Moon (`1/6x` gravity) worlds.
-- **M3 — Unified Gameplay**: Complete. Consolidated all mechanics, authored rule-breaking Zones (01–04), and infinite seeded Endless Overdrive into a single continuous mode with Desert/Moon worlds and local high scores.
-- **M4 — Visual & Gameplay Experience**: Complete. Terminal Arcade (`#080D14` / `#A3E635`) pixel-matrix sprite library, continuous 3-layer parallax silhouettes, hash-scattered stars, squash & stretch, floating text, screen shake, Web Audio 8-bit synth, and mute/volume/reduced-motion preferences.
-- **M5 — Programmability & Engineering Quality**: Complete. Authoritative `src/rules/*.js`, headless `createGame()` API, versioned `exportSnapshot` / `importSnapshot`, README & guides.
-- **M6 — Full Verification**: Complete (`5` unit test files, `19/19` tests passed; `vite build` succeeded; Playwright Chromium E2E `1/1` passed with 0 console/page errors).
+- **M0 — Baseline Audit & Input Isolation**: Complete. Added `<input>`/`<textarea>` hotkey isolation, `jumpEdge` vs hold, `Shift` dash edge, and `SNAPSHOT_VERSION = 3`.
+- **M1 — Campaign Engine & Six Stages**: Complete. Implemented deduplicated `ScoreLedger` (fixed `99,999,999` target), `L01`–`L06` stage definitions, `FREE PLAY`, and `FREE LAB` isolation.
+- **M2 — Runtime Rule Registry & Abilities**: Complete. Canonical `RULE_REGISTRY` (41 rules), atomic validation (`validateAtomicChanges`), undo/reset stack, multi-jump, jetpack, dash, autopilot, shield/damage multiplier, and projectile size.
+- **M3 — Server-Side AI Adapter & Native Function Calling**: Complete. `/api/margie/chat` & `/api/health` middleware (`AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`), 4 native tools (`apply_game_changes`, `control_game`, `undo_game_changes`, `reset_game_rules`), rate limiting, timeout, and client-side stale `revision`/`sessionEpoch` protection.
+- **M4 — Margie UI & Narrative Flow**: Complete. Full-width `L01` opening without chat, `115 px` wall reveal of Margie (`65% / 35%` split), EN/ZH toggle, rule diff chips, undo/reset buttons, optional concept cards, and localStorage persistence.
+- **M5 — Automated Verification & Real-Model Evaluation**:
+  - **Unit & Simulation Tests (`vitest`)**: 7 files, 29/29 tests passing (including default-failure and dual-strategy proofs for `L01`–`L06`).
+  - **Production Build (`vite build`)**: Passing (`dist/` built cleanly).
+  - **Playwright Chromium E2E (`npm run test:e2e`)**: Passing (`1/1` with 0 console/page errors, using deterministic mocked `/api/margie/chat` fixture and `1440×900`, `1280×720`, `1920×1080` viewports).
+  - **Server Middleware Smoke Check**: `/api/health` (`200`, `aiConfigured: false`) and `/api/margie/chat` (`503 AI_UNAVAILABLE`) verified on `vite preview`.
+  - **Real-Model Evaluation (Live Provider)**: **BLOCKED** — `AI_API_KEY` is not configured in this environment, so live LLM tool-calling latency, token usage, and bilingual prompt evaluation could not be executed. Fixture/mock E2E results do not substitute for live provider evaluation.
 
-## Tuning Notes & Practical Decisions
+## Screenshots Verified (`1440×900`)
 
-- **Exact Constant-Acceleration Kinematics**: `stepDinoPhysics` uses `y += vy * dt + 0.5 * ay * dt^2` so discrete 60 Hz simulation matches the analytical jump height formula (`540^2 / (2 * 1800) = 81.0 px`).
-- **Single Unified Mode**: Consolidated Classic, Enhanced, Missions, and Sandbox into one continuous run (`Zone 01–04` -> `Endless Overdrive`) per user direction.
-- **Standalone Location**: Placed in `dino game/` per explicit user directory instruction.
+- `docs/screenshots/01-campaign-opening.png` — Fresh `L01` full-width opening without Margie chat.
+- `docs/screenshots/02-wall-reveal.png` — `L01` `115 px` wall stop & Margie panel reveal.
+- `docs/screenshots/03-first-rule-edit.png` — `jumpPower: 540 -> 800` diff chip + concept card.
+- `docs/screenshots/04-l01-complete.png` — `L01` target `99,999,999` reached.
+- `docs/screenshots/05-l02-ready.png` — `L02` stage isolation with `L01 ✓` and clean stage rules.
+- `docs/screenshots/06-free-lab.png` — `FREE LAB` with 41 unlocked rules & `DESERT`/`MOON` toggle.
 
 ## Known Limitations
 
-- Desktop-first V0.1 (`1440×900` primary, `1280×720` and `1920×1080` verified); mobile touch controls are intentionally out of scope for V0.1.
+- **Real-Model Eval Blocked**: Requires setting `AI_API_KEY` on the server to run live EN/ZH natural-language evaluation against an OpenAI-compatible provider.
+- Desktop-first V0.1 (`1440×900` primary, `1280×720` and `1920×1080` verified); mobile touch controls are out of scope.
 - Browser E2E executed on desktop Chromium; WebKit/Firefox were not separately run.

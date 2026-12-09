@@ -1,6 +1,6 @@
-# BREAK THE RULES — Dino Game V0.1
+# BREAK THE RULES — Campaign & AI MVP V0.1
 
-A standalone, deterministic, Terminal Arcade 2D runner game built for **Margie School** Lesson 001 (*Break the Rules*). Enjoyable directly in a desktop browser with zero AI, backend, or API keys required.
+A natural-language programming educational game built for **Margie School** (*Same Goal. Different Rules.*). Players start in a pure, full-width Chrome Dino runner (`L01`) with no visible AI chat panel, hit a deliberately impossible `115 px` wall, and meet **Margie**, who translates natural language into validated runtime rule changes via native Function Calling.
 
 ## Quick Start
 
@@ -12,19 +12,32 @@ npm run dev
 
 Open the local URL printed by Vite (default `http://localhost:5173`) in a desktop browser (`1440×900` recommended; `1280×720` and `1920×1080` verified).
 
+### Optional AI Model Configuration (Server-Side Only)
+
+Natural-language rule editing with Margie uses a server-side Vite middleware (`/api/margie/chat` and `/api/health`) so credentials are never exposed to the browser:
+
+```bash
+export AI_API_KEY="your-openai-compatible-api-key"
+export AI_BASE_URL="https://api.openai.com/v1"   # optional
+export AI_MODEL="gpt-4o-mini"                    # optional
+npm run dev
+```
+
+Without `AI_API_KEY`, `/api/margie/chat` returns `503 AI_UNAVAILABLE`, while **Free Play**, **Free Lab**, and deterministic simulation all run locally without any API key.
+
 ## Build & Test Commands
 
 ```bash
-# Unit & deterministic progression tests (Vitest)
+# Unit & deterministic 6-stage campaign tests (Vitest)
 npm test
 
 # Production build
 npm run build
 
-# Serve production build locally
+# Serve production build locally (includes /api/margie/chat middleware)
 npm run preview
 
-# Browser E2E tests (Playwright Chromium)
+# Browser E2E tests (Playwright Chromium on port 4179)
 npm run test:e2e
 ```
 
@@ -32,29 +45,28 @@ npm run test:e2e
 
 | Key | Action |
 | --- | --- |
-| `Space` / `ArrowUp` | Start run / Jump / Retry |
+| `Space` / `ArrowUp` | Start run / Jump (or multi-jump / jetpack hold when unlocked) / Retry |
 | `ArrowDown` / `S` | Duck (on ground) / Fast Fall (in air) |
-| `X` | Fire ranged attack |
+| `Shift` | Dash burst (when `dashEnabled: true`) |
+| `X` | Fire ranged attack (when `weaponEnabled: true`) |
 | `Escape` | Pause / Resume (also auto-pauses on window blur) |
 | `R` | Restart current run |
 
-## Unified Gameplay
+*(Keyboard hotkeys automatically ignore `<input>` and `<textarea>` focus so typing in Margie's chat never triggers gameplay.)*
 
-All mechanics are integrated into **one unified, continuous run** across both **DESERT** (day/night cycle) and **MOON** (`1/6x` low gravity) worlds with deterministic seed support:
+## Game Modes & Six-Stage Campaign
 
-- **Full Core Systems**: `3 HP` with post-hit immunity, collectibles (**Coin**, **Health**, **Shield**, **Time Warp**), ranged combat (`X`) against flying drones, cacti, variable-altitude pterodactyls, spikes, and cyber-barriers.
-- **Continuous Zones**:
-  - `ZONE 01 · THE BEGINNING` (`0–360m`): Solvable warm-up with pickups and flying drones.
-  - `ZONE 02 · IMPOSSIBLE JUMP` (`360–580m`): `115 px` wall at `x=4200` (default peak jump is `81 px`).
-  - `ZONE 03 · NO WAY OUT` (`580–800m`): Fatal `150 px` barrier at `x=6400`.
-  - `ZONE 04 · ONE MORE JUMP` (`800–1080m`): `380 px` wide spike chasm at `x=8800` beyond default jump range.
-  - `ZONE ∞ · ENDLESS OVERDRIVE` (`1080m+`): Infinite seeded procedural Endless with accelerating speed.
+Every campaign stage (`L01`–`L06`) starts at score `0` with the exact same target: **`99,999,999` points**, using deduplicated, non-retroactive event scoring (`ScoreLedger`):
 
-## Modifying Real Source Rules
+- **L01 — The Impossible Run** *(Physics & Parameters)*: `115 px` physical gate at `x=1000`. Cross into `x=1200..2200` to earn `1,000,000` pts per `10 px`.
+- **L02 — Death Is Optional** *(Damage Rules & Conditions)*: Unavoidable hazard pulse field. Survive full seconds inside the field (`10,000,000` pts/sec, up to `10s`).
+- **L03 — The Gold Rush** *(Ability Composition)*: High-altitude & wide-gap coin lanes (`1,000,000` pts per collected coin).
+- **L04 — Dino vs. Everything** *(Combat Optimization)*: Timed `15s` enemy waves (`2,000,000` pts per defeated enemy).
+- **L05 — Let the Machine Play** *(Automation)*: `20s` high-speed obstacle gauntlet where only **autopilot-attributed** obstacle passes score (`2,500,000` pts per pass).
+- **L06 — Break the Score** *(Scoring Rule Design)*: `20s` sprint with all scoring multipliers unlocked (`scorePerMeter`, `coinValue`, `killScore`, `scoreMultiplier`).
 
-Game physics and mechanics are driven directly by `src/rules/`:
-- `src/rules/player.js` (`maxHealth`, `runSpeed`, `jumpPower`, `gravity`, `invincible`, etc.)
-- `src/rules/world.js` (`desert` day/night cycle, `moon` `1/6x` gravity)
-- `src/rules/combat.js`, `src/rules/items.js`, `src/rules/difficulty.js`
+Additional modes:
+- **FREE PLAY**: Preserves the continuous Chrome Dino runner across **DESERT** (day/night) and **MOON** (`1/6x` low gravity) with zero AI required.
+- **FREE LAB**: Open-ended sandbox with all 41 rules unlocked, separate local high scores, and zero campaign win side effects.
 
-See [RULE_MODIFICATION_GUIDE.md](docs/RULE_MODIFICATION_GUIDE.md) for examples and [ARCHITECTURE.md](docs/ARCHITECTURE.md) for engine details.
+See [ARCHITECTURE.md](docs/ARCHITECTURE.md), [RULE_MODIFICATION_GUIDE.md](docs/RULE_MODIFICATION_GUIDE.md), and [PROGRESS_AND_EVIDENCE.md](docs/PROGRESS_AND_EVIDENCE.md).
