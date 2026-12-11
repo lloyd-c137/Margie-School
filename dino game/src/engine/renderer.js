@@ -1,0 +1,529 @@
+import { UNIFIED_ZONES } from '../levels/unified-track.js';
+import {
+  DINO_STAND_1,
+  DINO_RUN_FRAMES,
+  DINO_JUMP,
+  DINO_DUCK_FRAMES,
+  PTERO_FRAMES,
+  DRONE_FRAMES,
+  COIN_FRAMES,
+  SHIELD_SPRITE,
+  HEALTH_SPRITE,
+  WARP_SPRITE,
+  CRESCENT_MOON,
+  PIXEL_EARTH,
+  CACTUS_SMALL_SPRITE,
+  CACTUS_TALL_SPRITE,
+  CACTUS_CLUSTER_SPRITE,
+  drawSpriteMatrix
+} from './sprites.js';
+
+/**
+ * Terminal Arcade Canvas 2D Renderer (V0.2 Visual Overhaul).
+ * Logical viewport: 960 x 380, ground baseline at y = 310.
+ */
+
+export const LOGICAL_WIDTH = 960;
+export const LOGICAL_HEIGHT = 380;
+export const GROUND_Y = 310;
+export const DINO_SCREEN_X = 120;
+
+// Deterministic organic ridge profile (no repeating 2-block staircase)
+const FAR_RIDGE_PROFILE = [
+  18, 22, 34, 48, 52, 46, 32, 24, 20, 28, 42, 60, 64, 58, 40, 26,
+  18, 14, 22, 36, 44, 38, 28, 19, 25, 45, 56, 50, 34, 22, 16, 20
+];
+
+const MID_DUNE_PROFILE = [
+  10, 14, 20, 24, 22, 16, 12, 8, 12, 18, 28, 30, 26, 18, 11, 9,
+  14, 22, 26, 21, 14, 10, 15, 24, 29, 25, 17, 12, 9, 13, 19, 14
+];
+
+export function createRenderer(canvas) {
+  const ctx = canvas.getContext('2d');
+  canvas.width = LOGICAL_WIDTH;
+  canvas.height = LOGICAL_HEIGHT;
+
+  function toScreenY(worldY, height = 0) {
+    return GROUND_Y - worldY - height;
+  }
+
+  function toScreenX(worldX, cameraX) {
+    return DINO_SCREEN_X + (worldX - cameraX);
+  }
+
+  function drawPixelRect(x, y, w, h, color) {
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  function hash01(n) {
+    const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+    return s - Math.floor(s);
+  }
+
+  function drawParallaxBand(profile, scrollX, segmentW, baseY, fillColor, rimColor) {
+    const totalW = profile.length * segmentW;
+    const offset = ((scrollX % totalW) + totalW) % totalW;
+
+    for (let rep = -1; rep <= 1; rep++) {
+      const startX = -offset + rep * totalW;
+      if (startX + totalW < -20 || startX > LOGICAL_WIDTH + 20) continue;
+
+      ctx.beginPath();
+      ctx.moveTo(startX, baseY);
+      for (let i = 0; i < profile.length; i++) {
+        ctx.lineTo(startX + i * segmentW, baseY - profile[i]);
+      }
+      ctx.lineTo(startX + profile.length * segmentW, baseY - profile[0]);
+      ctx.lineTo(startX + profile.length * segmentW, baseY);
+      ctx.closePath();
+      ctx.fillStyle = fillColor;
+      ctx.fill();
+
+      if (rimColor) {
+        ctx.beginPath();
+        for (let i = 0; i < profile.length; i++) {
+          const px = startX + i * segmentW;
+          const py = baseY - profile[i];
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.lineTo(startX + profile.length * segmentW, baseY - profile[0]);
+        ctx.strokeStyle = rimColor;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawBackground(state, { reducedMotion }) {
+    const { rules, worldTime, simTime, dino } = state;
+    const isMoon = rules.worldId === 'moon';
+
+    let nightFactor = 1;
+    if (!isMoon && rules.dayNightCycle && rules.dayNightPeriod > 0) {
+      const phase = (worldTime % rules.dayNightPeriod) / rules.dayNightPeriod;
+      nightFactor = 0.5 + 0.5 * Math.cos(phase * Math.PI * 2);
+    }
+
+    // Sky gradient with subtle horizon atmosphere
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    if (isMoon) {
+      skyGrad.addColorStop(0, '#04070E');
+      skyGrad.addColorStop(0.75, '#070E1C');
+      skyGrad.addColorStop(1, '#0E1C33');
+    } else {
+      const topR = Math.round(7 + (1 - nightFactor) * 9);
+      const topG = Math.round(11 + (1 - nightFactor) * 16);
+      const topB = Math.round(18 + (1 - nightFactor) * 26);
+      const horR = Math.round(14 + (1 - nightFactor) * 16);
+      const horG = Math.round(24 + (1 - nightFactor) * 24);
+      const horB = Math.round(38 + (1 - nightFactor) * 34);
+      skyGrad.addColorStop(0, `rgb(${topR}, ${topG}, ${topB})`);
+      skyGrad.addColorStop(0.72, `rgb(${topR + 3}, ${topG + 5}, ${topB + 8})`);
+      skyGrad.addColorStop(1, `rgb(${horR}, ${horG}, ${horB})`);
+    }
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, LOGICAL_WIDTH, GROUND_Y);
+
+    // Sub-ground deep void
+    ctx.fillStyle = isMoon ? '#050912' : '#060A10';
+    ctx.fillRect(0, GROUND_Y, LOGICAL_WIDTH, LOGICAL_HEIGHT - GROUND_Y);
+
+    // Subtle terminal grid
+    ctx.strokeStyle = isMoon ? 'rgba(117, 185, 242, 0.04)' : 'rgba(163, 230, 53, 0.03)';
+    ctx.lineWidth = 1;
+    const gridOffset = -(dino.x * 0.25) % 64;
+    for (let gx = gridOffset; gx < LOGICAL_WIDTH; gx += 64) {
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, GROUND_Y);
+      ctx.stroke();
+    }
+
+    // Natural hash-scattered stars with gentle twinkle (eliminates diagonal line artifacts)
+    const starAlphaBase = isMoon ? 0.68 : 0.18 + nightFactor * 0.48;
+    for (let i = 0; i < 42; i++) {
+      const baseX = hash01(i + 1) * LOGICAL_WIDTH;
+      const sx = ((baseX - dino.x * 0.03) % LOGICAL_WIDTH + LOGICAL_WIDTH) % LOGICAL_WIDTH;
+      const sy = 16 + Math.floor(hash01(i + 101) * 180);
+      const twinkle = reducedMotion ? 1 : 0.55 + 0.45 * Math.sin(simTime * 2.2 + i * 1.7);
+      ctx.fillStyle = `rgba(230, 237, 245, ${(starAlphaBase * twinkle).toFixed(2)})`;
+      const size = i % 6 === 0 ? 3 : 2;
+      ctx.fillRect(Math.round(sx), sy, size, size);
+    }
+
+    // True pixel-matrix celestial body
+    if (isMoon) {
+      drawSpriteMatrix(ctx, PIXEL_EARTH, 760, 44, 4, {
+        'C': '#2563EB',
+        '1': '#A3E635',
+        '2': '#75B9F2'
+      });
+    } else {
+      const cy = 42 + (1 - nightFactor) * 16;
+      if (nightFactor > 0.42) {
+        drawSpriteMatrix(ctx, CRESCENT_MOON, 770, cy, 3, { 'W': '#E6EDF5' });
+      } else {
+        // Pixel sun with soft outer halo
+        drawPixelRect(772, cy + 4, 24, 24, 'rgba(245, 204, 98, 0.18)');
+        drawPixelRect(776, cy + 8, 16, 16, '#F5CC62');
+      }
+    }
+
+    // Layer 1: Far mountain / crater ridge (0.08x parallax)
+    drawParallaxBand(
+      FAR_RIDGE_PROFILE,
+      dino.x * 0.08,
+      36,
+      GROUND_Y,
+      isMoon ? '#0B1322' : '#0D1521',
+      isMoon ? 'rgba(117, 185, 242, 0.12)' : 'rgba(138, 155, 174, 0.10)'
+    );
+
+    // Layer 2: Mid dunes / lunar rims (0.22x parallax)
+    drawParallaxBand(
+      MID_DUNE_PROFILE,
+      dino.x * 0.22,
+      28,
+      GROUND_Y,
+      isMoon ? '#101C30' : '#121D2D',
+      isMoon ? 'rgba(117, 185, 242, 0.20)' : 'rgba(163, 230, 53, 0.08)'
+    );
+
+    // Ground horizon & textured sub-soil
+    const terrainColor = isMoon ? '#75B9F2' : '#8A9BAE';
+    drawPixelRect(0, GROUND_Y, LOGICAL_WIDTH, 2, terrainColor);
+    drawPixelRect(0, GROUND_Y + 2, LOGICAL_WIDTH, 6, isMoon ? 'rgba(117, 185, 242, 0.08)' : 'rgba(138, 155, 174, 0.08)');
+
+    // Varied ground pebbles & lunar craters (1.0x)
+    const pebbleColor = isMoon ? 'rgba(117, 185, 242, 0.30)' : 'rgba(138, 155, 174, 0.34)';
+    const groundScroll = -(dino.x) % 180;
+    for (let gx = groundScroll - 180; gx < LOGICAL_WIDTH + 180; gx += 180) {
+      drawPixelRect(gx + 16, GROUND_Y + 10, 14, 2, pebbleColor);
+      drawPixelRect(gx + 64, GROUND_Y + 20, 6, 2, pebbleColor);
+      drawPixelRect(gx + 102, GROUND_Y + 12, 22, 2, pebbleColor);
+      drawPixelRect(gx + 148, GROUND_Y + 24, 10, 2, pebbleColor);
+      if (isMoon) {
+        // Subtle crater ellipse rim
+        drawPixelRect(gx + 40, GROUND_Y + 14, 18, 3, 'rgba(117, 185, 242, 0.18)');
+      }
+    }
+
+    // Time Warp visual speed-lines & cool tint
+    if (state.powerups.timeWarpTimer > 0) {
+      ctx.fillStyle = 'rgba(117, 185, 242, 0.05)';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      if (!reducedMotion) {
+        ctx.fillStyle = 'rgba(117, 185, 242, 0.25)';
+        for (let i = 0; i < 6; i++) {
+          const ly = 35 + i * 48;
+          const lx = ((LOGICAL_WIDTH - ((simTime * 520 + i * 190) % (LOGICAL_WIDTH + 120))));
+          ctx.fillRect(Math.round(lx), ly, 56, 2);
+        }
+      }
+    }
+  }
+
+  function getDinoPalette(state, ghost = false) {
+    if (ghost) {
+      return {
+        '1': 'rgba(117, 185, 242, 0.28)',
+        '2': 'rgba(117, 185, 242, 0.16)',
+        'E': 'transparent',
+        'W': 'rgba(230, 237, 245, 0.2)'
+      };
+    }
+    if (state.dino.hurtFlashTimer > 0) {
+      return { '1': '#FCA5A5', '2': '#E85D68', 'E': '#080D14', 'W': '#FFFFFF' };
+    }
+    if (state.rules.invincible) {
+      return { '1': '#75B9F2', '2': '#2563EB', 'E': '#080D14', 'W': '#FFFFFF' };
+    }
+    return { '1': '#A3E635', '2': '#65A30D', 'E': '#080D14', 'W': '#E6EDF5' };
+  }
+
+  function drawDino(state, { reducedMotion }) {
+    const { dino, health, simTime, powerups, landSquashTimer } = state;
+    const x = DINO_SCREEN_X;
+    const y = toScreenY(dino.y, dino.height);
+
+    // Blink during post-hit immunity
+    if (health.immunityTimer > 0 && Math.floor(health.immunityTimer * 16) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
+
+    let matrix = DINO_STAND_1;
+    if (dino.ducking && dino.grounded) {
+      const f = Math.floor(dino.animTime * 14) % DINO_DUCK_FRAMES.length;
+      matrix = DINO_DUCK_FRAMES[f];
+    } else if (!dino.grounded) {
+      matrix = DINO_JUMP;
+    } else if (state.status === 'running') {
+      const f = Math.floor(dino.animTime * 16) % DINO_RUN_FRAMES.length;
+      matrix = DINO_RUN_FRAMES[f];
+    } else {
+      // Idle gentle breathing bob
+      matrix = DINO_STAND_1;
+    }
+
+    // Time Warp cyan afterimage trails
+    if (powerups.timeWarpTimer > 0 && !reducedMotion && state.status === 'running') {
+      const ghostPal = getDinoPalette(state, true);
+      drawSpriteMatrix(ctx, matrix, x - 18, y, 2, ghostPal);
+      drawSpriteMatrix(ctx, matrix, x - 9, y, 2, ghostPal);
+    }
+
+    // Squash & Stretch transform anchored at dino's feet (bottom-center)
+    let scaleX = 1;
+    let scaleY = 1;
+    if (!reducedMotion) {
+      if (landSquashTimer > 0) {
+        const t = landSquashTimer / 0.12;
+        scaleX = 1 + 0.14 * t;
+        scaleY = 1 - 0.12 * t;
+      } else if (!dino.grounded && dino.vy > 180) {
+        scaleX = 0.92;
+        scaleY = 1.08;
+      }
+    }
+
+    const palette = getDinoPalette(state, false);
+    const pivotX = x + dino.width * 0.5;
+    const pivotY = y + dino.height;
+
+    ctx.save();
+    ctx.translate(pivotX, pivotY);
+    ctx.scale(scaleX, scaleY);
+    drawSpriteMatrix(ctx, matrix, -dino.width * 0.5, -dino.height, 2, palette);
+    ctx.restore();
+
+    ctx.globalAlpha = 1;
+
+    // Active Shield energy ring
+    if (health.shieldHits > 0) {
+      const pulse = reducedMotion ? 0 : Math.sin(simTime * 6) * 2;
+      ctx.strokeStyle = '#75B9F2';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(
+        x + dino.width * 0.5,
+        y + dino.height * 0.5,
+        Math.max(dino.width, dino.height) * 0.68 + pulse,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+    }
+  }
+
+  function drawCactus(sx, sy, w, h) {
+    let matrix = CACTUS_SMALL_SPRITE;
+    if (w >= 36) matrix = CACTUS_CLUSTER_SPRITE;
+    else if (h >= 46) matrix = CACTUS_TALL_SPRITE;
+
+    drawSpriteMatrix(ctx, matrix, sx, sy, 2, {
+      '1': '#A3E635',
+      '2': '#6D7F94'
+    });
+  }
+
+  function drawObstacles(state) {
+    const { entities, dino, simTime } = state;
+
+    for (const obs of entities.obstacles) {
+      const sx = toScreenX(obs.x, dino.x);
+      if (sx + obs.width < -60 || sx > LOGICAL_WIDTH + 60) continue;
+      const sy = toScreenY(obs.y, obs.height);
+
+      if (obs.type === 'cactus') {
+        drawCactus(sx, sy, obs.width, obs.height);
+      } else if (obs.type === 'pterodactyl') {
+        const frame = Math.floor(obs.animTime * 10) % PTERO_FRAMES.length;
+        drawSpriteMatrix(ctx, PTERO_FRAMES[frame], sx, sy, 2, {
+          '1': '#CBD5E1',
+          '2': '#64748B',
+          'R': '#E85D68'
+        });
+      } else if (obs.type === 'spikes') {
+        const teeth = Math.max(3, Math.floor(obs.width / 12));
+        const toothW = obs.width / teeth;
+        for (let i = 0; i < teeth; i++) {
+          const tx = sx + i * toothW;
+          drawPixelRect(tx + 1, sy + obs.height * 0.5, toothW - 2, obs.height * 0.5, '#475569');
+          drawPixelRect(tx + toothW * 0.25, sy + obs.height * 0.2, toothW * 0.5, obs.height * 0.35, '#8A9BAE');
+          drawPixelRect(tx + toothW * 0.36, sy, Math.max(3, toothW * 0.28), obs.height * 0.3, '#E85D68');
+        }
+      } else if (obs.type === 'wall') {
+        // Industrial cyber-barrier with bevels & glowing emitter
+        drawPixelRect(sx, sy, obs.width, obs.height, '#131C28');
+        drawPixelRect(sx + 2, sy + 2, 4, obs.height - 4, '#253344');
+        ctx.strokeStyle = '#E85D68';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(sx + 1, sy + 1, obs.width - 2, obs.height - 2);
+
+        const glow = 0.55 + 0.35 * Math.sin(simTime * 5);
+        ctx.fillStyle = `rgba(232, 93, 104, ${glow.toFixed(2)})`;
+        ctx.fillRect(Math.round(sx + 4), Math.round(sy + 2), obs.width - 8, 4);
+
+        for (let wy = sy + 14; wy < sy + obs.height - 10; wy += 18) {
+          drawPixelRect(sx + 6, wy, obs.width - 12, 5, '#E85D68');
+        }
+
+        // Crisp height tag
+        drawPixelRect(sx + obs.width * 0.5 - 22, sy - 20, 44, 15, '#131C28');
+        ctx.strokeStyle = '#E85D68';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx + obs.width * 0.5 - 22, sy - 20, 44, 15);
+        ctx.fillStyle = '#E6EDF5';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${obs.height}px`, sx + obs.width * 0.5, sy - 9);
+      }
+    }
+  }
+
+  function drawEnemies(state) {
+    const { entities, dino } = state;
+    for (const enemy of entities.enemies) {
+      if (!enemy.alive) continue;
+      const sx = toScreenX(enemy.x, dino.x);
+      if (sx + enemy.width < -40 || sx > LOGICAL_WIDTH + 40) continue;
+      const sy = toScreenY(enemy.y, enemy.height);
+
+      const f = Math.floor(enemy.animTime * 12) % DRONE_FRAMES.length;
+      const flash = enemy.hitFlashTimer > 0;
+      drawSpriteMatrix(ctx, DRONE_FRAMES[f], sx, sy, 2, {
+        'C': flash ? '#FFFFFF' : '#75B9F2',
+        'R': flash ? '#FFFFFF' : '#E85D68',
+        'W': '#FFFFFF',
+        '2': '#475569',
+        '3': '#1E293B'
+      });
+
+      const hpRatio = enemy.hp / enemy.maxHp;
+      drawPixelRect(sx + 2, sy - 7, enemy.width - 4, 3, '#253344');
+      drawPixelRect(sx + 2, sy - 7, (enemy.width - 4) * hpRatio, 3, '#E85D68');
+    }
+  }
+
+  function drawItems(state, { reducedMotion }) {
+    const { entities, dino, simTime } = state;
+    for (const item of entities.items) {
+      if (item.collected) continue;
+      const sx = toScreenX(item.x, dino.x);
+      if (sx + item.width < -40 || sx > LOGICAL_WIDTH + 40) continue;
+      const bob = reducedMotion ? 0 : Math.sin(simTime * 5 + item.bobPhase) * 4;
+      const sy = toScreenY(item.y + bob, item.height);
+
+      if (item.type === 'coin') {
+        const cf = Math.floor(simTime * 8 + item.bobPhase) % COIN_FRAMES.length;
+        drawSpriteMatrix(ctx, COIN_FRAMES[cf], sx + 2, sy + 2, 2.5, {
+          'G': '#F5CC62',
+          '2': '#B45309',
+          'W': '#FEF3C7'
+        });
+      } else if (item.type === 'health') {
+        drawSpriteMatrix(ctx, HEALTH_SPRITE, sx + 2, sy + 2, 2.5, {
+          '1': '#A3E635',
+          '3': '#1E293B',
+          'W': '#ECFCCB'
+        });
+      } else if (item.type === 'shield') {
+        drawSpriteMatrix(ctx, SHIELD_SPRITE, sx + 2, sy + 2, 2.5, {
+          'C': '#75B9F2',
+          '2': '#2563EB',
+          'W': '#E6EDF5'
+        });
+      } else if (item.type === 'time_warp') {
+        drawSpriteMatrix(ctx, WARP_SPRITE, sx + 2, sy + 2, 2.5, {
+          'C': '#75B9F2',
+          'G': '#F5CC62',
+          '2': '#B45309',
+          'W': '#E6EDF5'
+        });
+      }
+    }
+  }
+
+  function drawProjectiles(state) {
+    const { combat, dino } = state;
+    for (const p of combat.projectiles) {
+      const sx = toScreenX(p.x, dino.x);
+      const sy = toScreenY(p.y, p.height);
+      // Glowing laser bolt with fade trail
+      drawPixelRect(sx - 12, sy + 1, 12, p.height - 2, 'rgba(117, 185, 242, 0.35)');
+      drawPixelRect(sx, sy, p.width, p.height, '#75B9F2');
+      drawPixelRect(sx + 4, sy + 1, p.width - 5, p.height - 2, '#FFFFFF');
+    }
+  }
+
+  function drawZoneGates(state) {
+    for (const z of UNIFIED_ZONES) {
+      if (z.startX <= 0) continue;
+      const gx = toScreenX(z.startX, state.dino.x);
+      if (gx < -80 || gx > LOGICAL_WIDTH + 80) continue;
+
+      // Dual-pillar arcade portal beam
+      ctx.fillStyle = 'rgba(163, 230, 53, 0.12)';
+      ctx.fillRect(Math.round(gx - 6), GROUND_Y - 128, 12, 128);
+      drawPixelRect(gx - 6, GROUND_Y - 128, 2, 128, '#A3E635');
+      drawPixelRect(gx + 4, GROUND_Y - 128, 2, 128, '#A3E635');
+      drawPixelRect(gx - 70, GROUND_Y - 148, 140, 18, '#131C28');
+      ctx.strokeStyle = '#A3E635';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(gx - 70, GROUND_Y - 148, 140, 18);
+
+      ctx.fillStyle = '#A3E635';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`ZONE ${z.code}: ${z.name}`, gx, GROUND_Y - 135);
+    }
+  }
+
+  function drawParticlesAndText(state, { reducedMotion }) {
+    if (!reducedMotion) {
+      for (const p of state.particles) {
+        const sx = toScreenX(p.x, state.dino.x);
+        const sy = toScreenY(p.y, 4);
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        drawPixelRect(sx, sy, 4, 4, p.color);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    for (const ft of state.floatingTexts || []) {
+      const sx = toScreenX(ft.x, state.dino.x);
+      const sy = toScreenY(ft.y, 12);
+      ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+      ctx.fillStyle = ft.color;
+      ctx.font = 'bold 12px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(ft.text, Math.round(sx), Math.round(sy));
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  return {
+    render(state, prefs = { reducedMotion: false }) {
+      ctx.save();
+      if (!prefs.reducedMotion && state.shakeTimer > 0 && state.shakeIntensity > 0) {
+        const sx = (Math.sin(state.simTime * 80) * state.shakeIntensity);
+        const sy = (Math.cos(state.simTime * 95) * state.shakeIntensity * 0.6);
+        ctx.translate(Math.round(sx), Math.round(sy));
+      }
+
+      drawBackground(state, prefs);
+      drawZoneGates(state);
+      drawItems(state, prefs);
+      drawObstacles(state);
+      drawEnemies(state);
+      drawProjectiles(state);
+      drawDino(state, prefs);
+      drawParticlesAndText(state, prefs);
+
+      ctx.restore();
+    }
+  };
+}
