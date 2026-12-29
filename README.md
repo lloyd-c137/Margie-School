@@ -21,6 +21,16 @@ Margie School 不只是要让学习更高效。我们要挑战一种更深的假
 
 我们**不是**反知识、反教师、反大学或反所有考试。我们也**不**要求所有学习者创业、就业或变现。一个人可以因为纯粹的好奇心而学习。
 
+## 现代魔法学导论 · 2026-12-29
+
+课程从一次共同的 AI 实践开始。学习者借助 AI 解读一封跨越 65 年的回信，决定如何向公众介绍第一张陌生世界的照片。挑战结果用于推荐学习起点，课程允许跨级选择。
+
+- [课程方向、已确认决策与待定问题](docs/curriculum/MODERN_MAGIC_DECISIONS.md)
+- [Voyager III｜旅行者三号 · 挑战设计与讨论](docs/curriculum/voyager-iii/README.md)
+- [概念短片 V2 · 中英台词与影像方案（含剧情）](docs/curriculum/voyager-iii/CONCEPT_FILM_V2.md)
+
+这是设计与试教准备记录。影片尚未制作，基准测评尚待验证。
+
 ## 项目文档
 
 - [使命、愿景与思想内核](docs/MISSION.md)
@@ -34,7 +44,7 @@ Margie School 不只是要让学习更高效。我们要挑战一种更深的假
 - [Codex 实施与验收任务](docs/games/BREAK_THE_RULES_CODEX_TASK.md)
 - **[当前决策与状态记录（2026-12-09）](docs/games/BREAK_THE_RULES_DECISIONS.md)**
 
-## 当前阶段
+## Break the Rules · 2026-12-09 阶段记录
 
 **Break the Rules 游戏课程实现与验证阶段（2026-12-09）。** 首个 Vibe Coding 案例为 Chrome Dino 式跑酷，V0.1 PC-first。用户确认每关目标统一为 99,999,999 分且通关方式不同；AI 采用预设函数 Function Calling，不编辑或执行生成的源代码。当前六关设计、Margie 首次登场、权限与教学反馈为实施基线，具体细节仍待验证。
 
@@ -42,10 +52,10 @@ Margie School 不只是要让学习更高效。我们要挑战一种更深的假
 
 旧独立游戏规范作为工程基础参考，新 Campaign 规范优先用于教学关卡；旧首课主题及 Mobile First 要求不适用于本次 V0.1。教育效果尚未验证。
 
-暂不开发在线 IDE、AI 源代码编辑、完整课程平台、Landing Page、账号系统或移动端适配。
+Break the Rules V0.1 暂不开发在线 IDE、AI 源代码编辑、完整课程平台、Landing Page、账号系统或移动端适配。
 
 名称受到 Isaac Asimov 的短篇小说 *The Fun They Had* 启发。我们希望技术帮助人学习，而不是成为另一种支配人的机械教育体系。
 
 ---
 
-*Updated 2026-12-09 · 本文档记录项目方向与当前实施范围，并非教育效果研究报告。*
+*Updated 2026-12-29 · 本文档记录项目方向与当前实施范围，并非教育效果研究报告。*
